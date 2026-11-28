@@ -31,7 +31,7 @@
 
 仅在同时满足两个条件时按本规范编排：Orca 系列 skill（`orca-cli`、`orca-computer-use`、`orchestration` 等）出现在可用 skill 列表中；且 `orca --version`（Windows 上为 `orca.exe --version`）能打印版本号。
 
-- 用户明确要求跨 agent 协作并指名 agent（例如让 Codex 审查代码、Claude 起草计划、Grok 实现改动、Antigravity 处理任务）时，使用 Orca 原生编排，不改用本地 subagent 顶替。
+- 用户明确要求跨 agent 协作并指名 agent（例如让 Codex 审查代码、Claude 起草计划、Grok 实现改动、Antigravity 处理任务）时，使用 Orca 原生编排，不改用本地 subagent 顶替。并且在有相应的agent的活跃终端的时候，优先复用对应终端窗口，之后才考虑新建对应终端窗口。
 - 需要时加载与版本匹配的指南：`orca skills get orca-cli`、`orca skills get orchestration`。
 - Orca 不可用、或上面两个条件不满足时，说明实际错误或缺失的条件，不静默换成别的编排方式。
 
