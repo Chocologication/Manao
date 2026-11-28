@@ -281,7 +281,7 @@ Run: `git check-ignore --no-index -v .claude/settings.local.json .firecrawl/sear
 Expected: 三行都命中规则。
 
 Run: `git check-ignore --no-index -v docs/old_docs/poc4/evidence/stage-6/2026-09-17-project-deletion/live-ui-resume4-run.log poc4/docs/evidence/stage-6b/recheck-20260920/lifecycle.log`
-Expected: 退出码 1、无输出 —— 两份日志不再被忽略。
+Expected: 退出码 0，两行输出，规则分别以 `!docs/**/*.log` 与 `!poc4/docs/**/*.log` 开头 —— `check-ignore -v` 对被否定规则命中的路径同样打印该规则（不带 `!` 前缀的 `*.log` 才是「未被豁免」）。
 
 - [ ] **Step 8: 提交**
 
