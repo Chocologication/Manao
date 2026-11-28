@@ -45,7 +45,7 @@ build/
 /.zcode/plans
 /.firecrawl/
 /.npm-cache-tmp/
-.agent-teams
+/.agents/
 .playwright-mcp/
 /poc4/frontend/.playwright-cli/
 /poc4/frontend/project-request.txt
@@ -60,3 +60,5 @@ build/
 
 # 本机私有的工具配置（含凭据）不随仓库分发
 /.claude/settings.local.json
+/.zcode/config.json
+/.gemini/
