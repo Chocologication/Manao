@@ -27,6 +27,14 @@
 - 不提交密码、token、私钥、原始 kubeconfig 或未脱敏 trace；清理先核对路径与归属，保留未解决问题的必要证据。
 - 验证与修改范围相称；区分实现、局部测试、部署和用户验收，保留 PASS / FAILED / SKIPPED / WAIVED_BY_USER / NOT_RUN / NOT_REVERIFIED 的原意。
 
+## 多代理编排（Orca）
+
+仅在同时满足两个条件时按本规范编排：Orca 系列 skill（`orca-cli`、`orca-computer-use`、`orchestration` 等）出现在可用 skill 列表中；且 `orca --version`（Windows 上为 `orca.exe --version`）能打印版本号。
+
+- 用户明确要求跨 agent 协作并指名 agent（例如让 Codex 审查代码、Claude 起草计划、Grok 实现改动、Antigravity 处理任务）时，使用 Orca 原生编排，不改用本地 subagent 顶替。
+- 需要时加载与版本匹配的指南：`orca skills get orca-cli`、`orca skills get orchestration`。
+- Orca 不可用、或上面两个条件不满足时，说明实际错误或缺失的条件，不静默换成别的编排方式。
+
 <!-- CODEGRAPH_START -->
 ## CodeGraph
 
