@@ -53,3 +53,10 @@ build/
 /innovations
 /skills-lock.json
 .codex/environments/environment.toml
+
+# 验收证据里的日志是有效证据，不能被上面的 *.log 规则吞掉；阶段三、五搬动目录后仍然覆盖
+!docs/**/*.log
+!poc4/docs/**/*.log
+
+# 本机私有的工具配置（含凭据）不随仓库分发
+/.claude/settings.local.json
