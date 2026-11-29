@@ -56,6 +56,8 @@
 
 ## 最近一次整合与清理
 
+2026-11-29，代码库整理阶段三（PR #11，合并提交 `8854288`）以 merge commit 合入 master：按[整理设计](topics/codebase-organization/specs/2026-11-28-codebase-organization-design.md) §8.3 分两提交完成文档树合并（`c7a50a4` 纯 `git mv` 迁移 317 个文件，`1b7268e` 改写 96 份 Markdown 相对链接、合并导航至 [docs/README.md](README.md) 与 [历史归档说明](archive/README.md) 并移除 `poc4/docs/README.md`，同步更新 `AGENTS.md`、`.gitignore`、5 份现行说明及 3 处代码/清单路径）；全仓库离线坏链维持既有 11 条零新增，39 个受保护文件字节不变，Codex 独立只读复审 PASS。此前阶段一（PR #9，`27237ad`，取消跟踪 31 个误入库本地文件并补 `.editorconfig`）与阶段二（PR #10，`bf10246`，删除 `poc1/`、`poc2/` 等 52 个遗留文件，整理前基线存于 annotated tag `pre-reorg-2026-11` / `b728149`）已于 2026-11-28 合入。上述整理均不触碰云端部署、数据库或视觉测试套件（`ai-ui.spec.ts` 为 NOT_RUN）。
+
 2026-10-29，用户授权将 AI 集成内容同步到 master 并推送远端。内容来源 `e1da794a94166ddd7ca0abdeed5f1a30cbb607bd`，master 父提交 `77f543e8f659267e8a6902ddf811cdb1b44b3cc2`；采用普通单父提交保留 master 历史和独有 `.zcode/config.json` 配置，不导入 AI 分支提交拓扑。另清除一处源脚本尾随空格并更新本页当前状态；实际 Git 推送结果独立核验，不以源码同步扩大阶段验收结论。
 
 2026-10-29，按用户要求将 `codex/pi-stage4-control-recovery@2423fa6` 整合到 AI 分支；先逐字备份原文档，仅对6份重叠文件提交保护快照，保留导航整理与第三项故障证据。阶段四旧临时产物重试删除成功：53文件、4,066,190 bytes及4个目录；必要云端日志、备份和源 worktree 保留。合并与本次回归由[阶段四记录第8节](topics/ai-stage4/evidence/acceptance.md#8-2026-10-29-本地清理重试与-ai-分支整合)负责；未 Git push 或合入 master。
