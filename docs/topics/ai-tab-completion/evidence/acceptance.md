@@ -2,7 +2,7 @@
 
 已完成 Monacopilot 1.2.12 → Java → DeepSeek FIM 的正式接入。固定响应工作台、本地真实联调及云端三语言冒烟均 `PASS`。用户在本聊天后续明确授权模型联调与集群部署，详见[本轮发布与真实验证](2026-11-15-cloud.md)及[原始结果](2026-11-15-real-and-cloud.json)。初次实施提交 `1e36824` 时真实模型/云端仍为 NOT_RUN；旧探针未作为本次验收。
 
-分支：`codex/ai-tab-completion`；规划基线：`c9ceb1b883d08747b8ccbf5c62f10de5702fc960`。Task 1：`ca35111`；Task 2：`07cd1b5`。Task 3 的测试、证据与文档跟随本记录所在提交。[使用与配置](../../ai-tab-completion.md)、[设计](../../../../docs/superpowers/specs/2026-11-15-ai-tab-completion-design.md)、[计划](../../../../docs/superpowers/plans/2026-11-15-ai-tab-completion.md)。
+分支：`codex/ai-tab-completion`；规划基线：`c9ceb1b883d08747b8ccbf5c62f10de5702fc960`。Task 1：`ca35111`；Task 2：`07cd1b5`。Task 3 的测试、证据与文档跟随本记录所在提交。[使用与配置](../guide.md)、[设计](../specs/2026-11-15-ai-tab-completion-design.md)、[计划](../plans/2026-11-15-ai-tab-completion.md)。
 
 ## 分层结果
 

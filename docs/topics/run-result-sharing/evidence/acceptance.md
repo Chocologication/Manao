@@ -92,4 +92,4 @@ pnpm --dir poc4/frontend exec tsc --noEmit --target es2023 --module esnext --mod
 
 ## 发布边界
 
-2026-11-16 本地实现验收轮没有执行 cloud deploy、生产迁移、push 或 merge。2026-11-17 已按后续授权完成 V22、初次发布、HTTP UUID 修复的 frontend-only 发布与第三轮真实闭环。用户授权的两次临停空闲 AI worker 均已恢复，专属项目资源精确清理完成；临时文件策略拒绝和其他证据限制见[云端发布记录](cloud-2026-11-17.md)。旧本地/云端失败不改写。发布顺序为加法迁移 → 后端 → 前端；回滚保留新表与分享收据。操作说明见[功能与部署路径](../../run-result-sharing.md)，设计与任务状态见[设计](../../../../docs/superpowers/specs/2026-11-16-run-result-sharing-design.md)及[计划](../../../../docs/superpowers/plans/2026-11-16-run-result-sharing.md)。
+2026-11-16 本地实现验收轮没有执行 cloud deploy、生产迁移、push 或 merge。2026-11-17 已按后续授权完成 V22、初次发布、HTTP UUID 修复的 frontend-only 发布与第三轮真实闭环。用户授权的两次临停空闲 AI worker 均已恢复，专属项目资源精确清理完成；临时文件策略拒绝和其他证据限制见[云端发布记录](cloud-2026-11-17.md)。旧本地/云端失败不改写。发布顺序为加法迁移 → 后端 → 前端；回滚保留新表与分享收据。操作说明见[功能与部署路径](../guide.md)，设计与任务状态见[设计](../specs/2026-11-16-run-result-sharing-design.md)及[计划](../plans/2026-11-16-run-result-sharing.md)。

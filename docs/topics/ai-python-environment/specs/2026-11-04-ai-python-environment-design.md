@@ -1,6 +1,6 @@
 # AI 项目环境与 Python 开发闭环设计
 
-状态：用户已确认设计和实施计划；本地实现与验证完成，后续授权的集群发布、真实模型核心流程和部分恢复专项已执行，见[云端记录](../../../poc4/docs/evidence/ai-python-environment/cloud-20261104.md)。完整云故障矩阵仍未关闭，不以核心流程替代完整验收。
+状态：用户已确认设计和实施计划；本地实现与验证完成，后续授权的集群发布、真实模型核心流程和部分恢复专项已执行，见[云端记录](../evidence/cloud-20261104.md)。完整云故障矩阵仍未关闭，不以核心流程替代完整验收。
 
 本次调研基线：`master` 的 `d0cf75f`；规划分支 `codex/ai-python-environment`。该提交是本次证据定位，不是未来永久基线。实施前核对实际 checkout 与差异。
 
@@ -213,11 +213,11 @@ FastAPI：读取环境/代码 → stop 并确认退出 → 编辑/依赖/验证 
 
 ## 11. 文档与 API 依据
 
-- [项目协作与验证规则](../../development-guide.md)
-- [既有 Python 运行时设计](../../old_docs/superpowers/specs/2026-09-25-python-runtime-design.md)
-- [AI 收尾合同](2026-10-25-ai-terminal-settlement-design.md)
+- [项目协作与验证规则](../../../development-guide.md)
+- [既有 Python 运行时设计](../../python-runtime/specs/2026-09-25-python-runtime-design.md)
+- [AI 收尾合同](../../ai-terminal-settlement/specs/2026-10-25-ai-terminal-settlement-design.md)
 - [Pi 1.2.0 SDK 示例](https://github.com/earendil-works/pi/blob/v1.2.0/packages/coding-agent/examples/sdk/README.md)
 - [uv 0.11.0 锁定与同步文档](https://github.com/astral-sh/uv/blob/0.11.0/docs/concepts/projects/sync.md)：Context7 可用的相近版本；生产固定 uv 0.11.6，flags 的最终证明必须在该镜像完成。
 - [pytest 退出码](https://docs.pytest.org/en/stable/reference/exit-codes.html)：保留实际退出码，未来未知代码一律不当 PASS。
 
-新工作树从已确认基线创建，主目录无关修改未带入。上述现状与选型保留规划阶段的证据定位；实施期间完成的本地测试、合同修正与剩余外部验收统一由[验收记录](../../../poc4/docs/evidence/ai-python-environment/acceptance.md)维护。
+新工作树从已确认基线创建，主目录无关修改未带入。上述现状与选型保留规划阶段的证据定位；实施期间完成的本地测试、合同修正与剩余外部验收统一由[验收记录](../evidence/acceptance.md)维护。

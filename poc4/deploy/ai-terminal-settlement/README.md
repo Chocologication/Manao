@@ -1,12 +1,12 @@
 # AI terminal settlement 发布准备与恢复程序
 
-日期：2026-10-26。当前状态：**DEPLOYED_SMOKE_VERIFIED**；用户已授权并实际发布三组件及V15/V16迁移，一次最小真实模型与浏览器收尾通过。实际证据见[验收记录第8节](../../docs/evidence/ai-terminal-settlement/acceptance.md#8-2026-10-26-实际集群部署与最小真实验证)与[脱敏发布身份](../../docs/evidence/ai-terminal-settlement/cloud-release-20261026.json)。完整云端故障矩阵未执行；原Task NOT_REPAIRED，Stage2 PAUSED/NOT_GRANTED。下文发布步骤作为后续维护契约保留。
+日期：2026-10-26。当前状态：**DEPLOYED_SMOKE_VERIFIED**；用户已授权并实际发布三组件及V15/V16迁移，一次最小真实模型与浏览器收尾通过。实际证据见[验收记录第8节](../../../docs/topics/ai-terminal-settlement/evidence/acceptance.md#8-2026-10-26-实际集群部署与最小真实验证)与[脱敏发布身份](../../../docs/topics/ai-terminal-settlement/evidence/cloud-release-20261026.json)。完整云端故障矩阵未执行；原Task NOT_REPAIRED，Stage2 PAUSED/NOT_GRANTED。下文发布步骤作为后续维护契约保留。
 
-2026-10-27 补充完成失败、手动结束、执行中backend重启、Worker收据前丢失及真实1800s期限关闭，四类专项场景PASS（KEY_CLOUD_FAULTS_VERIFIED），沿用相同镜像。该轮故障注入、配置恢复及最终结果见[关键云端故障记录](../../docs/evidence/ai-terminal-settlement/cloud-faults-20261027.md)；不启动第四阶段，不授予完整A–N矩阵PASS。
+2026-10-27 补充完成失败、手动结束、执行中backend重启、Worker收据前丢失及真实1800s期限关闭，四类专项场景PASS（KEY_CLOUD_FAULTS_VERIFIED），沿用相同镜像。该轮故障注入、配置恢复及最终结果见[关键云端故障记录](../../../docs/topics/ai-terminal-settlement/evidence/cloud-faults-20261027.md)；不启动第四阶段，不授予完整A–N矩阵PASS。
 
 ## 阶段四增量发布准备（2026-10-27）
 
-用户后续明确授权后已完成阶段四发布与真实模型验证：**PI_STAGE4_CONTROL_RECOVERY_PASS**。实际证据见[阶段四验收第7节](../../docs/evidence/ai-stage4/acceptance.md#7-2026-10-27-实际云端发布与阶段四验证)及[脱敏发布身份](../../docs/evidence/ai-stage4/cloud-20261027.json)。
+用户后续明确授权后已完成阶段四发布与真实模型验证：**PI_STAGE4_CONTROL_RECOVERY_PASS**。实际证据见[阶段四验收第7节](../../../docs/topics/ai-stage4/evidence/acceptance.md#7-2026-10-27-实际云端发布与阶段四验证)及[脱敏发布身份](../../../docs/topics/ai-stage4/evidence/cloud-20261027.json)。
 
 实际linux/amd64 digest：backend sha256:c0c56bc35ffc485350f42153f1833f94527c1cceda2f3ccba762c6654ba4eb56；frontend sha256:120ebc30a2ab00a090ab89d7f1184ec402ae391bc0aced7a45ea72fea4c45ae1；Worker仍sha256:696080571ba556d983aa578163be3d6494261057e960a9686b15f814e7d0c93e。源码e3c06dde8fc02b3e00c80373be870e5dc413bb6f，generation45/27/34，三组件Ready1/1；V15/V16未新增执行。发布前回退tuple与私有备份恢复演练在验收第7节；本轮未Git push/merge，原故障Task未恢复。以下兼容/回退约束继续有效。
 

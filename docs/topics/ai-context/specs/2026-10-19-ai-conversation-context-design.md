@@ -1,6 +1,6 @@
 # AI 多会话与上下文管理设计
 
-日期：2026-10-19。状态：已实施并完成本地验证/独立审查；另获用户授权后完成三镜像部署、V13运行库迁移和真实模型/browser主链round3（1/1）。两轮harness失败保留，真实云端75%自动触发仍NOT_RUN。实际证据及流程偏差见[Context acceptance](../../../poc4/docs/evidence/ai-context/acceptance.md)§7。
+日期：2026-10-19。状态：已实施并完成本地验证/独立审查；另获用户授权后完成三镜像部署、V13运行库迁移和真实模型/browser主链round3（1/1）。两轮harness失败保留，真实云端75%自动触发仍NOT_RUN。实际证据及流程偏差见[Context acceptance](../evidence/acceptance.md)§7。
 
 ## 1. 目标、确认与基线
 
@@ -16,7 +16,7 @@
 
 工作目录为仓库中的 `.worktree/ai-integration`，分支 `codex/ai-integration`，规划代码基线 `c5a76fd`；开始规划时工作树干净。主检出 `master@49eb632` 不包含这份 AI 实现，不在主检出修改功能。两段直接依据为聊天 `ai集成--阶段二实现`（`01a1438e-1482-70f1-9c68-cd0a8e63f40f`）和 `ai集成--chatbot启发`（`01a151be-c543-7780-8b90-699ac88a5463`），已通过 read_thread 读取。
 
-第一阶段已有实际验收；第二阶段实现和部署已交付，但工程验收仍为 PAUSED / NOT_GRANTED；第三阶段是用户确认书籍 CRUD 的使命完成。见 [Progress](../../what-we-have-done.md)、[阶段二记录](../../../poc4/docs/evidence/ai-stage2/acceptance.md) 和 [阶段三确认](../../../poc4/docs/evidence/ai-stage3/acceptance.md)。上下文管理是新增切片，不把这些记录改为全部 PASS，也不顺带实施第四阶段接管/续跑。
+第一阶段已有实际验收；第二阶段实现和部署已交付，但工程验收仍为 PAUSED / NOT_GRANTED；第三阶段是用户确认书籍 CRUD 的使命完成。见 [Progress](../../../what-we-have-done.md)、[阶段二记录](../../ai-stage2/evidence/acceptance.md) 和 [阶段三确认](../../ai-stage3/evidence/acceptance.md)。上下文管理是新增切片，不把这些记录改为全部 PASS，也不顺带实施第四阶段接管/续跑。
 
 ## 2. 从最小职责选择方案
 
@@ -148,4 +148,4 @@ internal 前缀 `/internal/ai`：任务 GET/POST `/tasks/{taskId}/context` 读�
 
 已使用 Context7 查询 [Pi SDK 文档](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/sdk.md) 与 [压缩文档](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/compaction.md)，并以本分支安装的 1.2.0 declarations/JS 核实 SessionManager.inMemory 的 entries 参数、void listener、compact 的 abort、严格阈值和 getContextUsage 的 nullable 结果。在线文档包含比锁定版本新的能力，本方案不使用 durable/background compaction。
 
-规划时的SDK核对已由实施期真实安装Pi1.2.0的scripted-provider合同测试补证；本地阶段只迁移disposable测试schema。随后获授权的集群发布/V13及真实模型/browser主链见[Context acceptance](../../../poc4/docs/evidence/ai-context/acceptance.md)§7，保留本地RED/GREEN、评审、裁定及错误成本；云端75%自动触发未执行。执行步骤见[实施计划](../plans/2026-10-19-ai-conversation-context-implementation-plan.md)。
+规划时的SDK核对已由实施期真实安装Pi1.2.0的scripted-provider合同测试补证；本地阶段只迁移disposable测试schema。随后获授权的集群发布/V13及真实模型/browser主链见[Context acceptance](../evidence/acceptance.md)§7，保留本地RED/GREEN、评审、裁定及错误成本；云端75%自动触发未执行。执行步骤见[实施计划](../plans/2026-10-19-ai-conversation-context-implementation-plan.md)。

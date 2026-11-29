@@ -21,7 +21,7 @@
 
 ## 2. 最终验证与可复现命令
 
-[实施记录](acceptance.md)包含各轮有效RED、精确命令/计数/时间、旧代码导出适配及限制；[发布准备](../../../deploy/ai-context/README.md)包含下一轮操作步骤。
+[实施记录](acceptance.md)包含各轮有效RED、精确命令/计数/时间、旧代码导出适配及限制；[发布准备](../../../../poc4/deploy/ai-context/README.md)包含下一轮操作步骤。
 
 - backend八套整合：163/163，0失败/错误/跳过，真实随机MySQL schema。
 - worker：整合初次119通过/1失败，定位精确deadline分类；稳定RED后`7a7976d`修复，最终121/121及build通过。
@@ -68,7 +68,7 @@
 
 ## 6. 文件工具展示修复审查（2026-10-19）
 
-`13d8d1e`修复共享ToolResultView遗漏的read_file/list_files/write_file成功、空、截断、确定性错误与畸形结果。独立审查对照[修复计划](../../../../docs/superpowers/plans/2026-10-19-ai-tool-result-display-fix.md)和后端真实字段，规格Approved、质量Approved，0 Critical/Important/Minor；显式字段、纯文本和原task历史详情路径均符合要求，未增加接口、依赖、状态或第二份历史。
+`13d8d1e`修复共享ToolResultView遗漏的read_file/list_files/write_file成功、空、截断、确定性错误与畸形结果。独立审查对照[修复计划](../plans/2026-10-19-ai-tool-result-display-fix.md)和后端真实字段，规格Approved、质量Approved，0 Critical/Important/Minor；显式字段、纯文本和原task历史详情路径均符合要求，未增加接口、依赖、状态或第二份历史。
 
 有效RED18 failed/8 passed→GREEN26/26；相关整合111/111及typecheck/build通过，已有bundle提示准确保留。审查未重复这些测试。主控生成审查包时PowerShell嵌套数组导致tracked diff显示System.Object[]；审查员实际只读git diff核对，随后包已重建并检查完整性，该流程错误未影响代码或测试结论。
 

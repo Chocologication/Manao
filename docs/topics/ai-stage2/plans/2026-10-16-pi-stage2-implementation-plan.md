@@ -1,6 +1,6 @@
 # Pi Stage 2 Application Feedback Implementation Plan
 
-> 历史实施计划：后续授权的 Tasks 1–5 已逐项实现、审查修复并提交至 `559f998`，最终整分支复审 Approved。当前交付、有效 RED/GREEN、六项裁定及 NOT_RUN 边界以 [Stage 2 实施记录](../../../poc4/docs/evidence/ai-stage2/acceptance.md) 为准；下文原步骤/复选框保留规划历史，不是重新执行指令，也不代表真实模型/集群验收 PASS。
+> 历史实施计划：后续授权的 Tasks 1–5 已逐项实现、审查修复并提交至 `559f998`，最终整分支复审 Approved。当前交付、有效 RED/GREEN、六项裁定及 NOT_RUN 边界以 [Stage 2 实施记录](../evidence/acceptance.md) 为准；下文原步骤/复选框保留规划历史，不是重新执行指令，也不代表真实模型/集群验收 PASS。
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. 每个任务先读本计划和设计，再做失败测试、最小实现与两阶段审查；只读研究可并行，共享文件的实现顺序进行。
 
@@ -10,7 +10,7 @@
 
 **Tech Stack:** Java 17 / Spring Boot 3.5.9 / Fabric8 7.7.0 / MySQL；React / TypeScript / pnpm 10.33.0；Node >=22.19.0 / Pi SDK 1.2.0；JUnit、Mockito、Fabric8 mock、Vitest、Playwright。
 
-**Spec:** [Pi 第二阶段设计](../specs/2026-10-16-pi-stage2-design.md)。范围来源：[四阶段拆分 §2/§4](../../research/2026-10-13-pi-minimal-integration-implementation-slicing.md)、[已确认选择 §10](../../research/2026-10-13-ai-integration-framework-evaluation.md#10-最小集成设计的已确认决定2026-10-13)。
+**Spec:** [Pi 第二阶段设计](../specs/2026-10-16-pi-stage2-design.md)。范围来源：[四阶段拆分 §2/§4](../../../research/2026-10-13-pi-minimal-integration-implementation-slicing.md)、[已确认选择 §10](../../../research/2026-10-13-ai-integration-framework-evaluation.md#10-最小集成设计的已确认决定2026-10-13)。
 
 ## Global Constraints
 
@@ -32,9 +32,9 @@
 
 本计划所有文件路径相对实际 checkout `.worktree/ai-integration`，分支 `codex/ai-integration`。第二阶段实施代码基线为 `b2c6ec384e2b0ed4af2019140504f74417147084`（短 SHA `b2c6ec3`，2026-10-16）；该提交已收录 revision-cache 修复、部署/验收文档及第二阶段规划。后续仅同步基线的文档提交不改变此代码基线；实施应使用包含该提交和最新计划的 HEAD。主检出 `master@49eb632` 无 AI 源码，不能在那边直接执行这些任务。
 
-第一阶段真实验收由 [acceptance §8](../../../poc4/docs/evidence/ai-stage1/acceptance.md) 拥有；旧第一阶段 spec/plan 的 NOT_RUN 段落是历史快照。本计划不重跑第一阶段全套验收，也不把第二阶段记成已实现。
+第一阶段真实验收由 [acceptance §8](../../ai-stage1/evidence/acceptance.md) 拥有；旧第一阶段 spec/plan 的 NOT_RUN 段落是历史快照。本计划不重跑第一阶段全套验收，也不把第二阶段记成已实现。
 
-此前待提交的 AgentTaskPanel/fileQueries/workspaceReload 六个源码/测试文件、部署 README、acceptance 及 [revision 修复计划](2026-10-15-ai-revision-availability-fix-plan.md) 均已纳入 `b2c6ec3`。实施前记录实际 HEAD/status，并用 `git merge-base --is-ancestor b2c6ec3 HEAD` 确认包含该基线；若出现新的未提交修改则保留并区分范围。新建实现工作树只在确有隔离需要时按 using-git-worktrees 从包含该基线及最新计划的提交创建。
+此前待提交的 AgentTaskPanel/fileQueries/workspaceReload 六个源码/测试文件、部署 README、acceptance 及 [revision 修复计划](../../ai-stage1/plans/2026-10-15-ai-revision-availability-fix-plan.md) 均已纳入 `b2c6ec3`。实施前记录实际 HEAD/status，并用 `git merge-base --is-ancestor b2c6ec3 HEAD` 确认包含该基线；若出现新的未提交修改则保留并区分范围。新建实现工作树只在确有隔离需要时按 using-git-worktrees 从包含该基线及最新计划的提交创建。
 
 顺序：Task 1 → Task 2 → Task 3 → Task 4 → Task 5。Task 3 的网络实现可在 Task 2 审查时只读研究。五项均有可独立拒绝/接受的行为交付，不设置单独的脚手架、配置或文档任务。
 

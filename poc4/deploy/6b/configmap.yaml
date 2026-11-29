@@ -8,7 +8,7 @@
 #   final web entry. It must equal PUBLIC_ORIGIN and must never be "*".
 #   Finalized 2026-09-18 (Task 3 measurement): http://1.12.245.235:30080
 #   (NodePort 30080, plain HTTP; the transport limitation is recorded in
-#   poc4/docs/evidence/stage-6b/acceptance.md). This manifest ships the accepted
+#   docs/topics/stage-6b/evidence/acceptance.md). This manifest ships the accepted
 #   value, matching the live cluster. If the public origin ever changes, edit this
 #   value, re-apply, and restart deploy/backend. WebSocketConfig appends it
 #   verbatim to the allowed same-origin list.

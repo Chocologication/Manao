@@ -48,7 +48,7 @@ flowchart LR
 | `poc4/frontend/src/api/httpClient.ts` | 已支持相对 `/api/v1/`、Bearer、AbortSignal 与 401 会话清理；不重复写 HTTP 层 |
 | `ProjectService.get(ownerId, projectId)`、`SecurityConfig` | 现有项目归属查询与 `/api/**` 鉴权可复用；不新增授权框架 |
 | Monacopilot 1.2.12 `register.ts` / `processor.ts` / `request-completion.ts` | 注销方法是 `deregister()`；provider 绑定注册时语言；上下文在防抖前构建；取消不保证停止已开始请求；默认缓存全局共享 |
-| [上一轮验证](../../../poc4/docs/evidence/ai-tab-completion/2026-11-15-validation.md) | 短补全、Tab、follow-up 与局部取消适配已有探针证据；正式工作台与 Java 接口未验证 |
+| [上一轮验证](../evidence/2026-11-15-validation.md) | 短补全、Tab、follow-up 与局部取消适配已有探针证据；正式工作台与 Java 接口未验证 |
 
 本轮读取关联聊天「tab补全验证」及磁盘证据，但未重跑模型或浏览器。历史 15 次 HTTP 200 不能解释为 15 项正确性通过；0.7–1.0 秒仅是少量合成短样本。CodeGraph 对本工作树提示来自主 checkout，因此产品代码依据另以目标工作树磁盘内容核对。
 

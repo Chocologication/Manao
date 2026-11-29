@@ -1,6 +1,6 @@
 # Pi 最小集成的实现拆分建议
 
-日期：2026-10-13；2026-10-19 更新状态。第一阶段已实现并取得 `PI_STAGE1_CODE_TEST_LOOP_PASS`，真实执行边界以[验收记录第 8 节](../../poc4/docs/evidence/ai-stage1/acceptance.md)为准；后续 revision-cache 修复的验证限制单列于第 8.7 节。第二阶段五项任务已实现并部署，但真实验收仍未通过且暂停，阻碍由[第二阶段记录](../../poc4/docs/evidence/ai-stage2/acceptance.md)拥有。用户于2026-10-19基于实际使用已经能够实现书籍数据CRUD，确认**第三阶段使命提前完成**，见[用户确认记录](../../poc4/docs/evidence/ai-stage3/acceptance.md)。第四阶段仍为后续范围；第三阶段的用户确认不改变第二阶段未通过的结论。
+日期：2026-10-13；2026-10-19 更新状态。第一阶段已实现并取得 `PI_STAGE1_CODE_TEST_LOOP_PASS`，真实执行边界以[验收记录第 8 节](../topics/ai-stage1/evidence/acceptance.md)为准；后续 revision-cache 修复的验证限制单列于第 8.7 节。第二阶段五项任务已实现并部署，但真实验收仍未通过且暂停，阻碍由[第二阶段记录](../topics/ai-stage2/evidence/acceptance.md)拥有。用户于2026-10-19基于实际使用已经能够实现书籍数据CRUD，确认**第三阶段使命提前完成**，见[用户确认记录](../topics/ai-stage3/evidence/acceptance.md)。第四阶段仍为后续范围；第三阶段的用户确认不改变第二阶段未通过的结论。
 
 当前工作目录为 `.worktree/ai-integration`，分支 `codex/ai-integration`。按用户要求提交全部待提交文件后，第二阶段实施代码基线更新为 `b2c6ec3`，已包含前端 revision 修复、部署/验收文档与第二阶段规划；后续仅同步基线的文档提交不改变此代码基线。已确认范围由[框架评估第 10 节](2026-10-13-ai-integration-framework-evaluation.md)拥有；本文件提出实现顺序，不把新增技术选择记为用户决定。
 
@@ -61,7 +61,7 @@ Java 依赖先通过修改 `pom.xml` 和执行 Maven 正常处理，无需新增
 
 ## 5. 业务验收建议
 
-2026-10-19 用户已依据实际书籍CRUD使用结果确认第三阶段使命提前完成，权威结论见[用户确认记录](../../poc4/docs/evidence/ai-stage3/acceptance.md)。以下保留最初的任务与独立验收建议作为设计历史，不是本轮逐项实测清单；不再默认另开第三阶段实现任务，也不据此改记第二阶段PASS。
+2026-10-19 用户已依据实际书籍CRUD使用结果确认第三阶段使命提前完成，权威结论见[用户确认记录](../topics/ai-stage3/evidence/acceptance.md)。以下保留最初的任务与独立验收建议作为设计历史，不是本轮逐项实测清单；不再默认另开第三阶段实现任务，也不据此改记第二阶段PASS。
 
 首个自然语言任务可以固定为：
 

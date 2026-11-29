@@ -10,7 +10,7 @@
 
 **Spec:** [接管与手动继续设计](../specs/2026-10-27-pi-stage4-control-recovery-design.md)。
 
-**Status:** PI_STAGE4_CONTROL_RECOVERY_PASS。日期：2026-10-27。实施和证据以[阶段四验收](../../../poc4/docs/evidence/ai-stage4/acceptance.md)为准；勾选框只跟踪本地步骤；用户后续授权的云端PASS由验收第7节独立记录。
+**Status:** PI_STAGE4_CONTROL_RECOVERY_PASS。日期：2026-10-27。实施和证据以[阶段四验收](../evidence/acceptance.md)为准；勾选框只跟踪本地步骤；用户后续授权的云端PASS由验收第7节独立记录。
 
 ## Global Constraints
 

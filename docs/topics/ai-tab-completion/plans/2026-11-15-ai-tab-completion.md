@@ -10,7 +10,7 @@
 
 **Spec:** [最小适配设计](../specs/2026-11-15-ai-tab-completion-design.md)，执行前与本文一起读取。
 
-**Status:** 2026-11-15 三个任务已完成。后端 22/22、前端 69/69、固定响应工作台 8/8、生产构建与边界 PASS；用户后续明确授权的真实 Java + DeepSeek 及同一候选镜像云端三语言冒烟亦 PASS。详见[分层验收](../../../poc4/docs/evidence/ai-tab-completion/acceptance.md)及[发布记录](../../../poc4/docs/evidence/ai-tab-completion/2026-11-15-cloud.md)。以下“仅规划/另行授权”表述保留编写时边界，以后续用户明确指令和本状态为准；原失败和豁免不改写。
+**Status:** 2026-11-15 三个任务已完成。后端 22/22、前端 69/69、固定响应工作台 8/8、生产构建与边界 PASS；用户后续明确授权的真实 Java + DeepSeek 及同一候选镜像云端三语言冒烟亦 PASS。详见[分层验收](../evidence/acceptance.md)及[发布记录](../evidence/2026-11-15-cloud.md)。以下“仅规划/另行授权”表述保留编写时边界，以后续用户明确指令和本状态为准；原失败和豁免不改写。
 
 ## Global Constraints
 

@@ -5,7 +5,7 @@
 * **版本：v4.0**
 * **时间：2026年5月12日**
 
-> 2026-10-13 阶段对齐：Java/Python 运行能力已交付；用户决定跳过 Go/TypeScript 适配，直接进入自主编程 Agent 的选型与设计。仅调用云端模型 API，后续围绕编程扩展 MCP/Skills、多 Agent 和项目工具。本文其余广义愿景不代表当前交付或本阶段全部范围；当前状态见[项目目标](Manao-Projects-goal.md)，候选与证据见[AI 框架评估](research/2026-10-13-ai-integration-framework-evaluation.md)。
+> 2026-10-13 阶段对齐：Java/Python 运行能力已交付；用户决定跳过 Go/TypeScript 适配，直接进入自主编程 Agent 的选型与设计。仅调用云端模型 API，后续围绕编程扩展 MCP/Skills、多 Agent 和项目工具。本文其余广义愿景不代表当前交付或本阶段全部范围；当前状态见[项目目标](../project-goal.md)，候选与证据见[AI 框架评估](../research/2026-10-13-ai-integration-framework-evaluation.md)。
 
 ---
 

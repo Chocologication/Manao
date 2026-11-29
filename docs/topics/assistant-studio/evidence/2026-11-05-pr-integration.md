@@ -18,7 +18,7 @@
 
 已发布的 V1–V20 Git 内容保持不变，包括上游 `V20__agent_project_environment.sql`。未发布的 Studio migration 调整为 `V21__assistant_studio.sql`。升级测试覆盖官方 V20→V21，保留账号、项目、旧会话、会话条目、图片附件、任务环境 JSON/hash 及旧 migration checksum。
 
-曾执行本地 V19/V20 Studio 草稿的数据库不在本轮迁移范围内，不能直接连接新 backend。未来部署前需备份数据库及稳定的 `MANAO_AI_CREDENTIAL_KEY`，核对 Flyway history；Node runner 使用 `MANAO_NODE_RUNNER_IMAGE` 的固定 digest。配置与启动见[Studio](../../assistant-studio.md)及[Node.js](../../node-runtime.md)。
+曾执行本地 V19/V20 Studio 草稿的数据库不在本轮迁移范围内，不能直接连接新 backend。未来部署前需备份数据库及稳定的 `MANAO_AI_CREDENTIAL_KEY`，核对 Flyway history；Node runner 使用 `MANAO_NODE_RUNNER_IMAGE` 的固定 digest。配置与启动见[Studio](../guide.md)及[Node.js](../../node-runtime/guide.md)。
 
 ## 当前分支验证
 
@@ -44,4 +44,4 @@ backend 使用本地 MySQL 8.4 的随机 disposable schema，不连接或重置�
 
 ## 保留的验证边界
 
-当前组合的真实模型、SMTP 投递、Linux 镜像、Kubernetes Node 执行及完整真实任务读写/收尾为 **NOT_RUN**。上游 Python 云验收按其[原记录](../ai-python-environment/final-verification-20261105.md)保留历史结论，不扩大到当前 Studio/Node 组合。发布顺序、运行库迁移、滚动升级与回滚需在后续明确授权的部署阶段验证。
+当前组合的真实模型、SMTP 投递、Linux 镜像、Kubernetes Node 执行及完整真实任务读写/收尾为 **NOT_RUN**。上游 Python 云验收按其[原记录](../../ai-python-environment/evidence/final-verification-20261105.md)保留历史结论，不扩大到当前 Studio/Node 组合。发布顺序、运行库迁移、滚动升级与回滚需在后续明确授权的部署阶段验证。

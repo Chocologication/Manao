@@ -1,6 +1,6 @@
 # AI 多会话与上下文管理 Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. 六任务本地交付之后用户另授权发布集群并继续计划：三镜像/V13已部署，真实模型/browser主链round3通过1/1，两轮harness失败保留，详见[Context acceptance](../../../poc4/docs/evidence/ai-context/acceptance.md)§7。Git push/merge、既有项目删除未执行，云端75%自动触发仍NOT_RUN；下文原本地阶段限制是历史边界。
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. 六任务本地交付之后用户另授权发布集群并继续计划：三镜像/V13已部署，真实模型/browser主链round3通过1/1，两轮harness失败保留，详见[Context acceptance](../evidence/acceptance.md)§7。Git push/merge、既有项目删除未执行，云端75%自动触发仍NOT_RUN；下文原本地阶段限制是历史边界。
 
 **Goal:** 项目内多会话、同会话多轮 AgentTask 与完整历史持久化，并复用 Pi 实现固定 1M/75% 自动压缩和空闲手动压缩。
 
@@ -317,7 +317,7 @@ expect(screen.getByText('占用暂不可用')).toBeInTheDocument();
 
 实际本地整合：backend163/163、worker最终121/121+build、frontend165/165+typecheck/build，精确cb0793c旧代码在V13 disposable schema的27/27。Task6发现deadline timer已触发但now==deadline时误报AI_ABORTED；稳定deps.now回归先RED，再以deadlineExpired事实标记最小修复（7a7976d），只重跑受影响worker。真实E2E缺授权/env在config退出1并标NOT_RUN，未调用模型或kubectl。三镜像NOT_BUILT。完整命令/计数/时间/裁定见acceptance。
 
-整体终审修复 I1/M1：`344ccb9`补原身份显式 retry 与安全拒绝对账；主链按原 task 核对全部 tool_call/tool_result，首轮仅一个 read_file 调用及配对结果，其余三轮零工具。最终定向40/40及build通过；限定范围复审I1/M1均ADDRESSED，无新增阻断项，批准本地实现/发布准备。六项任务已完成，严格TDD的Task4历史偏差不追认通过；详见[审查收尾](../../../poc4/docs/evidence/ai-context/review.md)。
+整体终审修复 I1/M1：`344ccb9`补原身份显式 retry 与安全拒绝对账；主链按原 task 核对全部 tool_call/tool_result，首轮仅一个 read_file 调用及配对结果，其余三轮零工具。最终定向40/40及build通过；限定范围复审I1/M1均ADDRESSED，无新增阻断项，批准本地实现/发布准备。六项任务已完成，严格TDD的Task4历史偏差不追认通过；详见[审查收尾](../evidence/review.md)。
 
 - [x] **Step 1 — 验收入口（真实主链NOT_RUN）：** Playwright 按既有 AI config 的 auth/env 检查搭建当前入口；缺必要外部条件时标 NOT_RUN，不能以 mock E2E 冒充真实主链。操作者先在disposable项目准备96–120KiB无秘密ASCII顶层txt，A首轮只read_file一次，harness比对owner文件sha/content与原task的安全settled工具结果，以原生20k保留量产生真实摘要而非no-op；不降低窗口、不由本轮写文件。主链为A记住字段约束→同会话新 task 遵守→创建 B 并核实上下文未带 A→空闲重建 worker→重开 A→手动压缩→原文仍在且下一轮仍遵守约束。会话隔离同时在 scripted provider 的实际 context 捕获处断言，不能只凭真实模型“没有提到约束”判断。
 

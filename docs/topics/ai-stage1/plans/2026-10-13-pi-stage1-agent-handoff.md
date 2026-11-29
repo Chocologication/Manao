@@ -77,6 +77,6 @@
 
 - [第一阶段设计](../specs/2026-10-13-pi-stage1-design.md)
 - [第一阶段实施计划](2026-10-13-pi-stage1-implementation-plan.md)
-- [整体实现拆分](../../research/2026-10-13-pi-minimal-integration-implementation-slicing.md)
+- [整体实现拆分](../../../research/2026-10-13-pi-minimal-integration-implementation-slicing.md)
 
 将提示词交给实施 Agent 后，具体实现记录继续写入计划勾选与 `poc4/docs/evidence/ai-stage1/acceptance.md`；本规划回合没有这份验收结果。

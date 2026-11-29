@@ -1,6 +1,6 @@
 # AI 对话工作台
 
-范围：桌面主区域/右侧面板切换；同一会话手动选择聊天或任务；结果优先的工具摘要；自动应用或按文件审阅；个人 OpenAI 兼容模型；代码、文件、日志、图片、PDF、Word 附件。2026-11-12 的集群发布已完成局部真实验证，HTTP 入口的 UUID 兼容问题阻断了该次完整浏览器验收，见[原发布记录](evidence/assistant-studio/cloud-20261112.md)。2026-11-14 已发布最小修复，真实 HTTP 的配置弹窗和新建会话冒烟通过；本轮未验证真实模型聊天与任务审阅，见[修复发布与验证](evidence/assistant-studio/cloud-20261114-http-uuid.md)。
+范围：桌面主区域/右侧面板切换；同一会话手动选择聊天或任务；结果优先的工具摘要；自动应用或按文件审阅；个人 OpenAI 兼容模型；代码、文件、日志、图片、PDF、Word 附件。2026-11-12 的集群发布已完成局部真实验证，HTTP 入口的 UUID 兼容问题阻断了该次完整浏览器验收，见[原发布记录](evidence/cloud-20261112.md)。2026-11-14 已发布最小修复，真实 HTTP 的配置弹窗和新建会话冒烟通过；本轮未验证真实模型聊天与任务审阅，见[修复发布与验证](evidence/cloud-20261114-http-uuid.md)。
 
 聊天由独立只读服务执行，服务端只开放目录、文件与日志读取。项目任务沿用 AgentTask 的占用、工具账本、Worker fencing 和收尾协议。新会话保存每轮 mode/model/applyPolicy，任务请求与幂等 ID 绑定。既有任务和会话 API 继续兼容。
 
@@ -12,7 +12,7 @@
 
 附件按账号/项目隔离，限制文件大小及解析结果。图片按模型能力发送，PDF/Word 在服务端抽取文本。页面和模型不能选择跨账号资源，附件内容视为用户数据。
 
-本地验收覆盖：后端权限与凭据、假模型流、只读工具、提案 hunk/冲突/幂等、Worker、前端与桌面浏览器流程、类型检查和生产边界。其历史 NOT_RUN 不代表当前云端状态；真实场景分别以[2026-11-12 记录](evidence/assistant-studio/cloud-20261112.md)和[2026-11-14 修复记录](evidence/assistant-studio/cloud-20261114-http-uuid.md)为准，不能将局部通过视为完整浏览器 PASS。
+本地验收覆盖：后端权限与凭据、假模型流、只读工具、提案 hunk/冲突/幂等、Worker、前端与桌面浏览器流程、类型检查和生产边界。其历史 NOT_RUN 不代表当前云端状态；真实场景分别以[2026-11-12 记录](evidence/cloud-20261112.md)和[2026-11-14 修复记录](evidence/cloud-20261114-http-uuid.md)为准，不能将局部通过视为完整浏览器 PASS。
 
 ## HTTP UUID 兼容修复（2026-11-14）
 
@@ -35,7 +35,7 @@ pnpm build
 pnpm test:boundary
 ```
 
-后续经用户授权，仅更新 frontend 镜像完成集群发布，取得 `HTTP_UUID_BROWSER_SMOKE_PASS`。真实模型配置保存、聊天与任务审阅因当前账号没有个人模型而 NOT_RUN；精确镜像、回滚与实测范围见[发布记录](evidence/assistant-studio/cloud-20261114-http-uuid.md)。2026-11-12 的 `BROWSER_ACCEPTANCE_FAILED` 保留为原部署结论。
+后续经用户授权，仅更新 frontend 镜像完成集群发布，取得 `HTTP_UUID_BROWSER_SMOKE_PASS`。真实模型配置保存、聊天与任务审阅因当前账号没有个人模型而 NOT_RUN；精确镜像、回滚与实测范围见[发布记录](evidence/cloud-20261114-http-uuid.md)。2026-11-12 的 `BROWSER_ACCEPTANCE_FAILED` 保留为原部署结论。
 
 ## 工作台中文文案
 
@@ -58,4 +58,4 @@ pnpm dev:mock --host 127.0.0.1 --port 4183 --strictPort
 
 打开 <http://127.0.0.1:4183/>，使用 mock 账号 `alice` / `demo-pass` 登录后进入项目列表，点击项目的“进入工作台”，再选择 **AI** 标签。可以体验流式聊天、主区域/右侧面板切换、任务执行、同文件逐块审阅，以及模型设置和附件入口。刷新页面会重置 mock 数据；此入口使用模拟响应，不会调用真实模型。
 
-实现与测试结论见[2026-11-03 本地验收记录](evidence/assistant-studio/2026-11-03.md)、[2026-11-04 中文化验收记录](evidence/assistant-studio/2026-11-04.md)、[2026-11-05 兼容性检查](evidence/assistant-studio/2026-11-05-compatibility.md)及[2026-11-06 GitHub 反馈修复](evidence/assistant-studio/2026-11-06-review.md)。
+实现与测试结论见[2026-11-03 本地验收记录](evidence/2026-11-03.md)、[2026-11-04 中文化验收记录](evidence/2026-11-04.md)、[2026-11-05 兼容性检查](evidence/2026-11-05-compatibility.md)及[2026-11-06 GitHub 反馈修复](evidence/2026-11-06-review.md)。

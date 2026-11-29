@@ -1,6 +1,6 @@
 # 2026-11-05 云端后续验证
 
-本轮用户授权完成依赖故障矩阵、UI 重载问题与完整 FastAPI 重跑、正式回滚演练；独立意外重启、自动压缩、图片与其他兼容专项明确暂缓。按[后续计划](../../../../docs/superpowers/plans/2026-11-05-ai-python-cloud-followup-plan.md)执行，原失败记录保留，完整 AI_PYTHON_CLOSED_LOOP_PASS 不因本轮部分完成而授予。
+本轮用户授权完成依赖故障矩阵、UI 重载问题与完整 FastAPI 重跑、正式回滚演练；独立意外重启、自动压缩、图片与其他兼容专项明确暂缓。按[后续计划](../plans/2026-11-05-ai-python-cloud-followup-plan.md)执行，原失败记录保留，完整 AI_PYTHON_CLOSED_LOOP_PASS 不因本轮部分完成而授予。
 
 ## UI 修复及连续 FastAPI
 

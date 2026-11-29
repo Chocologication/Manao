@@ -124,7 +124,7 @@ D:/DeepLearning/MyProjects/Project_Manao/.worktree/ai-terminal-settlement/.super
 
 ## 7. 部署前的授权边界（历史快照，已被第8节本次授权更新）
 
-云端镜像构建/推送/部署/数据库迁移：`NOT_RUN`。原故障Task：`NOT_REPAIRED`，仅[发布与恢复手册](../../../deploy/ai-terminal-settlement/README.md)中的dry-run程序。原Stage2验收保持 `PAUSED / NOT_GRANTED`。
+云端镜像构建/推送/部署/数据库迁移：`NOT_RUN`。原故障Task：`NOT_REPAIRED`，仅[发布与恢复手册](../../../../poc4/deploy/ai-terminal-settlement/README.md)中的dry-run程序。原Stage2验收保持 `PAUSED / NOT_GRANTED`。
 
 ## 8. 2026-10-26 实际集群部署与最小真实验证
 

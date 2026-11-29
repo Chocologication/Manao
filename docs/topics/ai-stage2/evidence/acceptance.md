@@ -4,7 +4,7 @@
 
 ## 1. 当前结论
 
-Tasks 1–5 均已实现、逐项审查修复并提交。最终整分支 `66b8742..559f998` 经独立 Sol 规格/质量复审 **Approved：0 Critical / 0 Important / 0 Minor**。随后用户授权镜像发布、cluster rollout、真实模型/browser/operator验收；当前已部署，前七轮主场景均保留失败记录，尚未通过完整验收，**`PI_STAGE2_APPLICATION_FEEDBACK_PASS` 为 NOT_GRANTED**。当前发布、失败与修复边界见§9；第一阶段真实验收与 revision-cache 后续限制仍由 [Stage 1 §8](../ai-stage1/acceptance.md) 拥有，本轮不改写。
+Tasks 1–5 均已实现、逐项审查修复并提交。最终整分支 `66b8742..559f998` 经独立 Sol 规格/质量复审 **Approved：0 Critical / 0 Important / 0 Minor**。随后用户授权镜像发布、cluster rollout、真实模型/browser/operator验收；当前已部署，前七轮主场景均保留失败记录，尚未通过完整验收，**`PI_STAGE2_APPLICATION_FEEDBACK_PASS` 为 NOT_GRANTED**。当前发布、失败与修复边界见§9；第一阶段真实验收与 revision-cache 后续限制仍由 [Stage 1 §8](../../ai-stage1/evidence/acceptance.md) 拥有，本轮不改写。
 
 以下表格及§2–8保留**云端发布前的本地交付快照**：其中 NOT_BUILT / NOT_PUBLISHED / NOT_RUN、没有云端资源等描述仅对应当时，不是当前发布状态；后续实际结果由§9补充，不删除历史失败和过程记录。
 
@@ -37,7 +37,7 @@ Tasks 1–5 均已实现、逐项审查修复并提交。最终整分支 `66b874
 | 4 | `186a634419f11c601c76532f2348c419b894f87a` | Pi 六工具/提示约束、浏览器真实结果和 Run 导航/只读边界 |
 | 5 | `559f998c8fa8287968b3504387f4917f4f52bdf9` | 固定 fixture、bootstrap、纯 verifier+只读 operator CLI、两项串行 E2E、发布清单/本记录与索引；两项 Important 已修复并复审通过 |
 
-Task 5 文件：`frontend/tests/fixtures/ai-stage2/` 固定测试和 seeded controller；`scripts/ai-stage2-bootstrap.mjs` 创建专用无 DB 项目并启动 R0；`scripts/ai-stage2-verify-ledger.mjs` 导出纯判定并提供只读 CLI；对应 `.test.mjs` 为反例；`playwright.ai-stage2.config.ts` 与 `tests/e2e/ai-stage2.spec.ts` 提供真实入口。package/tsconfig/.gitattributes 只接线；Stage 1 spec 仅补遗漏 type import。发布步骤在 [Stage 2 release README](../../../deploy/ai-stage2/README.md)。
+Task 5 文件：`frontend/tests/fixtures/ai-stage2/` 固定测试和 seeded controller；`scripts/ai-stage2-bootstrap.mjs` 创建专用无 DB 项目并启动 R0；`scripts/ai-stage2-verify-ledger.mjs` 导出纯判定并提供只读 CLI；对应 `.test.mjs` 为反例；`playwright.ai-stage2.config.ts` 与 `tests/e2e/ai-stage2.spec.ts` 提供真实入口。package/tsconfig/.gitattributes 只接线；Stage 1 spec 仅补遗漏 type import。发布步骤在 [Stage 2 release README](../../../../poc4/deploy/ai-stage2/README.md)。
 
 ## 3. RED/GREEN 与整合验证
 
@@ -271,7 +271,7 @@ task=`3d9d9bdb-0995-45a5-9bab-113a2d821fc8`最终COMPLETED、failure=null、sett
 
 ### 9.12 2026-10-17 暂停原验收收口：前端 Run authority/history 故障
 
-用户要求先暂停 Stage 2 原验收收口，优先修复前端 `Unable to load run authority/history`：相关请求返回 HTTP 200，但 Run 响应为 `RUNNING`、`startedAt=null`。当前不推定它与第七轮采样失败具有同一根因。**`PI_STAGE2_APPLICATION_FEEDBACK_PASS` 仍为 NOT_GRANTED**；原 Stage 2 模型/集群验收继续暂停，禁止删除项目。本次故障的独立根因、TDD、审查和限定 backend 修复发布记录见 [Run recovery 修复记录](../../../../docs/superpowers/plans/2026-10-17-run-recovery-contract-fix.md)，沿用此前明确发布授权，修复验证不等于恢复原验收。
+用户要求先暂停 Stage 2 原验收收口，优先修复前端 `Unable to load run authority/history`：相关请求返回 HTTP 200，但 Run 响应为 `RUNNING`、`startedAt=null`。当前不推定它与第七轮采样失败具有同一根因。**`PI_STAGE2_APPLICATION_FEEDBACK_PASS` 仍为 NOT_GRANTED**；原 Stage 2 模型/集群验收继续暂停，禁止删除项目。本次故障的独立根因、TDD、审查和限定 backend 修复发布记录见 [Run recovery 修复记录](../plans/2026-10-17-run-recovery-contract-fix.md)，沿用此前明确发布授权，修复验证不等于恢复原验收。
 
 恢复原验收前仍需完成以下事项；本清单保存暂停时的未决状态，不把实现或局部结果改记为完整验收通过：
 
@@ -289,12 +289,12 @@ task=`3d9d9bdb-0995-45a5-9bab-113a2d821fc8`最终COMPLETED、failure=null、sett
 
 | 后续工作 | 已落盘及提交的证据 | 本阶段影响 |
 | --- | --- | --- |
-| Run authority/history红字 | 修复`16e030d`、发布记录`748d2ed`；[修复权威记录](../../../../docs/superpowers/plans/2026-10-17-run-recovery-contract-fix.md)：93/93 backend、126/126 frontend、独立Approved、2026-10-17限定浏览器检查通过；同Run补齐startedAt，未延长expiry | 已修复并发布；日志流Reconnecting未获PASS，也未证明与首次采样变化同源 |
-| 所有当前用户READY项目可提交AI任务 | `2446ca2`、`2632f7e`；[准入记录](../ai-project-access/acceptance.md)及release JSON：16/16、backend发布、test1/test2 revision拒绝对照且未创建任务；该轮自审，未运行独立子代理审查 | 已取消单项目白名单；不证明业务/模型任务完成 |
-| 180次工具 / 20次build | `aa7f282`、`0f66834`；[预算记录](../ai-task-budget/acceptance.md)及release JSON：72/72、独立Approved、worker构建/push/rollout、实际Pod两预算入口核对 | 已发布；总时长仍1800s，旧FAILED任务不自动恢复 |
+| Run authority/history红字 | 修复`16e030d`、发布记录`748d2ed`；[修复权威记录](../plans/2026-10-17-run-recovery-contract-fix.md)：93/93 backend、126/126 frontend、独立Approved、2026-10-17限定浏览器检查通过；同Run补齐startedAt，未延长expiry | 已修复并发布；日志流Reconnecting未获PASS，也未证明与首次采样变化同源 |
+| 所有当前用户READY项目可提交AI任务 | `2446ca2`、`2632f7e`；[准入记录](../../ai-project-access/evidence/acceptance.md)及release JSON：16/16、backend发布、test1/test2 revision拒绝对照且未创建任务；该轮自审，未运行独立子代理审查 | 已取消单项目白名单；不证明业务/模型任务完成 |
+| 180次工具 / 20次build | `aa7f282`、`0f66834`；[预算记录](../../ai-task-budget/evidence/acceptance.md)及release JSON：72/72、独立Approved、worker构建/push/rollout、实际Pod两预算入口核对 | 已发布；总时长仍1800s，旧FAILED任务不自动恢复 |
 | 第七轮诊断verifier | `2f712e3`；保留完整排序JSON严格比较、原FAIL code/exit1，仅增加九字段安全差异投影和缺失active快照的null安全处理；原RED 96pass/2fail→106/106组合，修正RED 98pass/2fail→100/100 verifier，报告见归档 | 本轮最终独立Approved；`pnpm exec node --test scripts/ai-stage2-verify-ledger.test.mjs scripts/ai-stage2-tool-results.test.mjs` 108/108、0skip，两个mjs `node --check`及diff检查通过；无真实operator重跑 |
 
-最近一次已验证的backend为 `sha256:2472a61595c4a9b4f8b27ecf646dbd7f16788e9c935b0090c57f41ac907ba395`，worker为 `sha256:33c98b8a95d818d87f02638b64d0b93f69bc796d83802a233c5f964ca2e79a6b`；完整源码/Pod/回退对应关系由各自权威记录和[发布README](../../../deploy/ai-stage2/README.md)拥有。本轮集群API只读复核因timeout/EOF未完成，未取得新Pod/预算快照，不把旧发布证据表述为本轮实时健康PASS。
+最近一次已验证的backend为 `sha256:2472a61595c4a9b4f8b27ecf646dbd7f16788e9c935b0090c57f41ac907ba395`，worker为 `sha256:33c98b8a95d818d87f02638b64d0b93f69bc796d83802a233c5f964ca2e79a6b`；完整源码/Pod/回退对应关系由各自权威记录和[发布README](../../../../poc4/deploy/ai-stage2/README.md)拥有。本轮集群API只读复核因timeout/EOF未完成，未取得新Pod/预算快照，不把旧发布证据表述为本轮实时健康PASS。
 
 三次后续operator和首次失败最小证据共16份已检查凭据后归档（源文件54,773字节；七份browser日志去掉14个行尾空格后为54,759字节，源/归档SHA256均见manifest）；旧trace、私有loader、重复构建context和审查副本不进入提交。本轮本地清理的逐文件清单、实际数量、保留边界和验证由[工作区整理记录](workspace-audit-20261018.md)拥有。§6及修复记录中先前审批拒绝是历史事实，本次用户重新明确授权清理，新增结果不改写当时状态。
 
@@ -302,4 +302,4 @@ task=`3d9d9bdb-0995-45a5-9bab-113a2d821fc8`最终COMPLETED、failure=null、sett
 
 ### 9.14 2026-10-19 用户确认第三阶段使命提前完成，第二阶段仍未通过
 
-用户依据实际使用当前AI已能实现书籍数据CRUD，明确认为第三阶段提前完成其使命；该用户验收决定由[第三阶段确认记录](../ai-stage3/acceptance.md)拥有。用户同时明确“二阶段依然不视为通过”，因此本记录的原FAILED、PAUSED / NOT_GRANTED及未补验事项均保留。第三阶段的使命完成与本阶段工程验收分别记账，本次仅更新文档，没有恢复验收或新增运行证据。
+用户依据实际使用当前AI已能实现书籍数据CRUD，明确认为第三阶段提前完成其使命；该用户验收决定由[第三阶段确认记录](../../ai-stage3/evidence/acceptance.md)拥有。用户同时明确“二阶段依然不视为通过”，因此本记录的原FAILED、PAUSED / NOT_GRANTED及未补验事项均保留。第三阶段的使命完成与本阶段工程验收分别记账，本次仅更新文档，没有恢复验收或新增运行证据。

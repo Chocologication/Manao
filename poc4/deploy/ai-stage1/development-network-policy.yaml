@@ -23,7 +23,7 @@
 #      that exists is NOT evidence: the enforcement must be measured with a real
 #      build pod probing a denied address (pi-stage1 design: "不能只以清单存在记
 #      隔离通过"). That measurement is recorded in
-#      poc4/docs/evidence/ai-stage1/acceptance.md and is NOT_RUN until the cluster
+#      docs/topics/ai-stage1/evidence/acceptance.md and is NOT_RUN until the cluster
 #      work is authorized.
 #
 # This file is review-only release preparation. Applying it to manao-stage6b or any

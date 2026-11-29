@@ -11,7 +11,7 @@
 
 **Spec:** 本文第 1–4 节为本轮需求与设计依据；与用户本轮答复冲突时，以用户答复为准。
 
-> **本轮执行记录：** 原调研、复核稿与实施清单保留；2026-11-02 的最终本地实施/验证状态见第 8 节及[验收记录](../../../poc4/docs/evidence/ai-image-input/acceptance.md)。外部模型、PVC 和发布验收仍为 NOT_RUN。
+> **本轮执行记录：** 原调研、复核稿与实施清单保留；2026-11-02 的最终本地实施/验证状态见第 8 节及[验收记录](../evidence/acceptance.md)。外部模型、PVC 和发布验收仍为 NOT_RUN。
 
 ## 1. 已确认需求与范围
 
@@ -53,13 +53,13 @@
 
 - 2026-11-02 查阅 DeepSeek 官方 Vision 文档：`deepseek-flash` 支持图片输入，现有 Chat Completions 协议可发送 `image_url` + Base64 data URL；无需切换 Responses API。当前官方请求体上限为 48 MiB，支持 JPEG/PNG/GIF/WebP；这些属于上游能力，不另做一套更严的上传限制。
 - 项目声明并安装的 Pi SDK 均为 **1.2.0**。该版本支持 `ImageContent { type: 'image', data, mimeType }`、`session.prompt(text, { images })`，以及调用模型前的 `agent.transformContext`。第一版无须为此升级 SDK。
-- 但 [`pi-session.ts`](../../../poc4/pi-worker/src/pi-session.ts) 的 `buildModelRuntime()` 把输入写死为 `input: ['text']`，运行时只执行 `session.prompt(prompt)`。已安装 SDK 会将不支持视觉的模型中的图片降级为文字占位，必须修正能力声明并验证实际请求。
-- [`AgentTaskController.java`](../../../poc4/backend/src/main/java/com/manao/poc4/ai/AgentTaskController.java)、[`AgentContracts.java`](../../../poc4/backend/src/main/java/com/manao/poc4/ai/AgentContracts.java) 和前端任务接口目前没有附件字段。
-- [`AgentConversationStore.java`](../../../poc4/backend/src/main/java/com/manao/poc4/ai/AgentConversationStore.java) 在创建任务的同一事务中记录 `manao_user_request`，浏览器历史是单独的投影；这是绑定图片的现有入口。
-- [`conversation-context.ts`](../../../poc4/pi-worker/src/conversation-context.ts) 与后端均限制原生历史单条 2 MiB、上下文页 4 MiB；worker 的启动请求上限仅 64 KiB。图片 Base64 不应进入这些通道，也不应靠全局抬高限制解决。
-- [`pi-worker.yaml`](../../../poc4/deploy/ai-stage1/pi-worker.yaml) 中 worker 只有自己的 `emptyDir`，没有项目 PVC；[`pi-session.ts`](../../../poc4/pi-worker/src/pi-session.ts) 禁用内置文件/Shell 工具。把 PVC 路径写进 prompt 不会让模型看到图片。
-- [`WorkspaceResourceFactory.java`](../../../poc4/backend/src/main/java/com/manao/poc4/kubernetes/WorkspaceResourceFactory.java) 已将项目目录挂载到 workspace-agent 的 `/workspace`；普通文件路径规则和 AI 工具拒绝 `.manao` 内部路径。
-- [`httpClient.ts`](../../../poc4/frontend/src/api/httpClient.ts) 已有带账号隔离的认证发送逻辑和 `requestBlob()`，但普通 `request()` 只发送 JSON。上传需扩展二进制/表单发送方式，历史图片需走授权 Blob 读取。
+- 但 [`pi-session.ts`](../../../../poc4/pi-worker/src/pi-session.ts) 的 `buildModelRuntime()` 把输入写死为 `input: ['text']`，运行时只执行 `session.prompt(prompt)`。已安装 SDK 会将不支持视觉的模型中的图片降级为文字占位，必须修正能力声明并验证实际请求。
+- [`AgentTaskController.java`](../../../../poc4/backend/src/main/java/com/manao/poc4/ai/AgentTaskController.java)、[`AgentContracts.java`](../../../../poc4/backend/src/main/java/com/manao/poc4/ai/AgentContracts.java) 和前端任务接口目前没有附件字段。
+- [`AgentConversationStore.java`](../../../../poc4/backend/src/main/java/com/manao/poc4/ai/AgentConversationStore.java) 在创建任务的同一事务中记录 `manao_user_request`，浏览器历史是单独的投影；这是绑定图片的现有入口。
+- [`conversation-context.ts`](../../../../poc4/pi-worker/src/conversation-context.ts) 与后端均限制原生历史单条 2 MiB、上下文页 4 MiB；worker 的启动请求上限仅 64 KiB。图片 Base64 不应进入这些通道，也不应靠全局抬高限制解决。
+- [`pi-worker.yaml`](../../../../poc4/deploy/ai-stage1/pi-worker.yaml) 中 worker 只有自己的 `emptyDir`，没有项目 PVC；[`pi-session.ts`](../../../../poc4/pi-worker/src/pi-session.ts) 禁用内置文件/Shell 工具。把 PVC 路径写进 prompt 不会让模型看到图片。
+- [`WorkspaceResourceFactory.java`](../../../../poc4/backend/src/main/java/com/manao/poc4/kubernetes/WorkspaceResourceFactory.java) 已将项目目录挂载到 workspace-agent 的 `/workspace`；普通文件路径规则和 AI 工具拒绝 `.manao` 内部路径。
+- [`httpClient.ts`](../../../../poc4/frontend/src/api/httpClient.ts) 已有带账号隔离的认证发送逻辑和 `requestBlob()`，但普通 `request()` 只发送 JSON。上传需扩展二进制/表单发送方式，历史图片需走授权 Blob 读取。
 
 ### 2.3 DeepSeek Files API 的可行性
 
@@ -340,7 +340,7 @@ git diff --check
 
 Task 1–5 本地完成结论不变。用户后续授权发布后，四端镜像已 build/push/deploy，Flyway V19 success=1；七个既有 workspace 原位升级，Pod UID/PVC 保留，三个 Deployment 1/1 Ready，worker imageInput=true。私有运行库备份经一次性 schema 恢复，17 张表行数和数据摘要一致，V19 SQL 演练通过；一次性恢复 schema 和 Pod 临时 dump 已清理。没有 Git push、merge 或人工修复历史任务。
 
-真实浏览器已在专用项目完成首次识图 4827、真实压缩（最早图片消息已移出上下文）、worker 重建后目录/read_image 重读未回答的 K9R4、刷新原图预览及另一会话引用拒绝，均 PASS。四个新 task 均 COMPLETED，上传保持 1 条和原 24 小时期限，持久化无 Base64。自然到期在 2026-11-04 12:03:33.653（Asia/Shanghai）；届时的真实 410、原图删除、旧成功工具回执不能重发，以及用户完整验收仍 NOT_RUN。真实多账号/跨项目和全部大包矩阵未在此次云端重跑，不以本地 PASS 替代。精确身份见[集群发布记录](../../../poc4/docs/evidence/ai-image-input/cloud-release-20261103.md)。
+真实浏览器已在专用项目完成首次识图 4827、真实压缩（最早图片消息已移出上下文）、worker 重建后目录/read_image 重读未回答的 K9R4、刷新原图预览及另一会话引用拒绝，均 PASS。四个新 task 均 COMPLETED，上传保持 1 条和原 24 小时期限，持久化无 Base64。自然到期在 2026-11-04 12:03:33.653（Asia/Shanghai）；届时的真实 410、原图删除、旧成功工具回执不能重发，以及用户完整验收仍 NOT_RUN。真实多账号/跨项目和全部大包矩阵未在此次云端重跑，不以本地 PASS 替代。精确身份见[集群发布记录](../evidence/cloud-release-20261103.md)。
 
 
 2026-11-03 follow-up：公网 HTTP UUID、压缩出站字段及切会话原任务确认（含每轮 submitted 复位）均通过 RED→GREEN 和独立只读复核；最终 100 项相关前端测试 PASS，生产构建/typecheck PASS。最终 frontend amd64 sha256:0275df40c76abd9a0fd8c3102018cd88341b8c2c26c0c19566f68b57b750e479，三个 Deployment 1/1 Ready，worker 空闲，无新增活动任务/压缩/Run；旧历史任务保持 RUNNING 且未人工修复。保留专用项目等待自然到期验收；本地实现和云端核心场景完成，完整功能验收仍待自然期限与用户验收。

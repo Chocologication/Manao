@@ -2,11 +2,11 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. 本次已授权依序实施 Tasks 1–9、必要本地测试、文档更新和本地提交；push、merge、部署、外部模型调用及共享资源清理不在授权范围内。
 
-后续授权更新：用户在本地交付后明确授权集群部署和下一阶段，已实际发布五项产物并执行真实模型核心流程；端口由用户确认为 FastAPI 30081、Spring Boot 30082。以下旧授权与 NOT_RUN 保留其本地阶段范围，当前结果见[云端记录](../../../poc4/docs/evidence/ai-python-environment/cloud-20261104.md)。Git push/merge 与共享资源删除未执行。
+后续授权更新：用户在本地交付后明确授权集群部署和下一阶段，已实际发布五项产物并执行真实模型核心流程；端口由用户确认为 FastAPI 30081、Spring Boot 30082。以下旧授权与 NOT_RUN 保留其本地阶段范围，当前结果见[云端记录](../evidence/cloud-20261104.md)。Git push/merge 与共享资源删除未执行。
 
-2026-11-05 选择性后续范围完成：UI reload 修复及完整 FastAPI 连续流程、八个依赖故障样本、正式旧 Java 维护窗口回滚/恢复，见[后续计划](2026-11-05-ai-python-cloud-followup-plan.md)和[后续证据](../../../poc4/docs/evidence/ai-python-environment/cloud-followup-20261105.md)。独立意外重启、自动压缩、图片与其余兼容专项暂缓，原全范围 Step 3/6 不因部分完成而勾选。
+2026-11-05 选择性后续范围完成：UI reload 修复及完整 FastAPI 连续流程、八个依赖故障样本、正式旧 Java 维护窗口回滚/恢复，见[后续计划](2026-11-05-ai-python-cloud-followup-plan.md)和[后续证据](../evidence/cloud-followup-20261105.md)。独立意外重启、自动压缩、图片与其余兼容专项暂缓，原全范围 Step 3/6 不因部分完成而勾选。
 
-最终授权更新：此前暂缓的专项已按[最后一组计划](2026-11-05-ai-python-final-verification-plan.md)实际完成，空摘要缺陷已修复/发布，E1–R1独立gate APPROVE，AI_PYTHON_CLOSED_LOOP_PASS已授予；[最终证据](../../../poc4/docs/evidence/ai-python-environment/final-verification-20261105.md)为当前权威。上段暂缓和旧NOT_RUN保留历史时间边界，不代表当前待办。
+最终授权更新：此前暂缓的专项已按[最后一组计划](2026-11-05-ai-python-final-verification-plan.md)实际完成，空摘要缺陷已修复/发布，E1–R1独立gate APPROVE，AI_PYTHON_CLOSED_LOOP_PASS已授予；[最终证据](../evidence/final-verification-20261105.md)为当前权威。上段暂缓和旧NOT_RUN保留历史时间边界，不代表当前待办。
 
 **Goal:** 让 Agent 根据四类项目的可信环境调用适用工具，并对普通 Python 与 FastAPI 完成源码编辑、自动依赖管理、语法/pytest 验证、运行反馈与再次修复。
 
@@ -238,7 +238,7 @@ REGISTERED → claim RUNNING → prepare
 - [x] **Step 4 — 实现只核对原操作的恢复。** 新增依赖收尾分支及 cleanup claim；PENDING 继续同一 journal commit，COMMITTED 重建成功结果，无记录且已无执行只能退休原调用，绝不重新 prepare。每次 reconcile 服从 ReconcileWorkBudget；单次 IO timeout 不得超出剩余预算，不得用 browser reconcile 绕回 requireBrowserWritable。保持原 hasPendingReceipts 覆盖依赖行。
 - [x] **Step 5 — 覆盖失败矩阵并绿灯。** 双文件部分写入/receipt 缺失/摘要不符继续占用；登记后响应丢失重试不增第二次 revision；completed 重放不碰 uv；跨 task/owner/project 拒绝；暂停后可通过新 task 继续；结束时无 task 所属 PENDING。两条 changedPaths 与 revision 必须在同一 task 更新事务记录，恢复路径也记录。运行 Step 2 与既有收尾测试。
 
-  审查修复的既有矩阵与收尾测试记录保留原范围；2026-11-04 新增真实 AI service + workspace-agent 类/文件系统 + Docker uv + disposable MySQL 组合测试 1/1 PASS，补齐双文件部分写入、重建恢复及真实 receipt 后丢回包证据。该测试不经过 HTTP，Task 3 签名协议证据独立保留；不代表 Task 9 的模型/浏览器闭环已验收。见 [本地依赖组合证据](../../../poc4/docs/evidence/ai-python-environment/local-dependency-integration.md)。
+  审查修复的既有矩阵与收尾测试记录保留原范围；2026-11-04 新增真实 AI service + workspace-agent 类/文件系统 + Docker uv + disposable MySQL 组合测试 1/1 PASS，补齐双文件部分写入、重建恢复及真实 receipt 后丢回包证据。该测试不经过 HTTP，Task 3 签名协议证据独立保留；不代表 Task 9 的模型/浏览器闭环已验收。见 [本地依赖组合证据](../evidence/local-dependency-integration.md)。
 - [x] **Step 6 — 提交。** `git commit -m "feat(ai): add durable Python dependency tool lifecycle"`。
 
 ## Task 5: 固定 Python 验证运行器
@@ -485,7 +485,7 @@ def test_total():
 - [x] **Step 2 — 编写真实验收，先验证能抓住失败。** Playwright 配置直接指向外部 baseURL，无 fixture webServer、无模型 mock。任务要求 Agent 先记录失败、修复、添加所需 main/test 依赖、验证、运行，再响应用户第二轮小修改完成重跑。console 最终核对输出与 exit=0；FastAPI 核对 firstReadyAt 和业务 GET 状态/内容。增删依赖两方向由 D1 集成测试覆盖，真实模型两场景各需发生 main/test 变更。验收合同本地 RED 5 failed → GREEN 5 passed，独立 tsc 通过；真实配置未执行，包括未运行 `--list`。
 - [x] **Step 3 — 验证非 happy-path。** 在 disposable 项目验证 dependency commit 响应丢失、PENDING 重启、prepare/commit 边界取消、pytest 超时取消；保留原身份和失败证据，最终确认该任务无未决操作、无构建 Job/Pod。已有会话继续与一次压缩后继续要看到当前环境；图片回归用已有图片测试，不要求模型在每个 Python 场景上传图片。
   本地实际组合、取消/重启/UID fixture、真实pytest pause/安全收尾/同会话新任务已PASS。2026-11-05八个依赖故障样本后，用户曾暂缓其余专项；最终授权已补齐独立重启、自动/手动压缩、图片、B2负面/自然超时与UI，当前勾选完成，历史失败仍保留。
-- [x] **Step 4 — 本地联合回归。** backend/workspace-agent 相关套件、worker 全量、前端相关套件、Python 容器套件和全分支最终复审已完成，授予范围限定的 AI_PYTHON_LOCAL_PASS。最新构建结算 149/149、兼容组 86/86、worker 266 PASS / 1 SKIPPED、前端 155 PASS；各次验证源码边界、容器证据与未执行项见[验收记录](../../../poc4/docs/evidence/ai-python-environment/acceptance.md)，不合并重复用例总数。
+- [x] **Step 4 — 本地联合回归。** backend/workspace-agent 相关套件、worker 全量、前端相关套件、Python 容器套件和全分支最终复审已完成，授予范围限定的 AI_PYTHON_LOCAL_PASS。最新构建结算 149/149、兼容组 86/86、worker 266 PASS / 1 SKIPPED、前端 155 PASS；各次验证源码边界、容器证据与未执行项见[验收记录](../evidence/acceptance.md)，不合并重复用例总数。
 - [x] **Step 5 — 完成可审阅部署手册。** 写明四运行产物及配套 frontend 的构建/digest、V20 迁移、旧 task 排空、旧 Python workspace Pod 更新、已有 PVC 保留、兼容顺序和回滚；从实际配置读取目标 namespace/schema，用户授权发布时再执行。不能只更新模板镜像而忽略已有 workspace Pod。
 - [x] **Step 6 — 获得对应授权后执行真实发布与闭环。** 记录实际配套release tuple、真实模型/provider配置标识（无密钥）及工具/operation/Run证据；首次五项同source55f2067，后续UI f58581a/worker66d5968局部修复独立记录，不称全部同SHA重建；运行：
 
@@ -494,7 +494,7 @@ pnpm -C poc4/frontend exec playwright test --config playwright.ai-python.config.
 ```
 
 后续已执行五项发布、V20、两类Python两轮核心流程、Java两模板、main/test往返与pytest pause/继续。FastAPI首轮reload失败经修复后完整连续重跑PASS，依赖故障矩阵及回滚/恢复也完成；最后专项发现空summary后修复worker66d5968，真实threshold/图片/B2等复验闭合，当前勾选完成并授予设计范围AI_PYTHON_CLOSED_LOOP_PASS，历史失败不改写。
-- [x] **Step 7 — 文档自审与本地提交。** README 链接可解析、没有私有 worktree 路径或凭据；`git diff --check` 和编码检查通过；本次临时产物已清理，必要证据保留。产物提交 `0f80538` 及验收合同修复 `67feff6` 已完成；全分支最终复审批准，提交清单见[交付记录](../../../poc4/docs/evidence/ai-python-environment/delivery.md)。代码合并/push 不在当前授权内。
+- [x] **Step 7 — 文档自审与本地提交。** README 链接可解析、没有私有 worktree 路径或凭据；`git diff --check` 和编码检查通过；本次临时产物已清理，必要证据保留。产物提交 `0f80538` 及验收合同修复 `67feff6` 已完成；全分支最终复审批准，提交清单见[交付记录](../evidence/delivery.md)。代码合并/push 不在当前授权内。
 
 ## 2. 需求到任务的覆盖检查
 
@@ -515,7 +515,7 @@ pnpm -C poc4/frontend exec playwright test --config playwright.ai-python.config.
 
 ## 3. 本规划的完成状态
 
-- 已完成：设计与计划、Tasks 1–8 本地实现/分层验证、Task 4 真实依赖双文件故障组合、Task 9 失败 fixture/真实验收脚本/部署手册与证据导航。具体局部结果、修复后的重跑边界及 Task 9 检查见 [验收记录](../../../poc4/docs/evidence/ai-python-environment/acceptance.md)。
+- 已完成：设计与计划、Tasks 1–8 本地实现/分层验证、Task 4 真实依赖双文件故障组合、Task 9 失败 fixture/真实验收脚本/部署手册与证据导航。具体局部结果、修复后的重跑边界及 Task 9 检查见 [验收记录](../evidence/acceptance.md)。
 - 本地最终核对：Task 9 联合回归与全分支复审完成，`AI_PYTHON_LOCAL_PASS` 保持；后续授权的发布、V20、Python/FastAPI 两轮核心流程、Java 与 pause/继续已执行。
 - 已补齐：UI 重载修复与完整 FastAPI 连续重跑、八个依赖专项故障样本、五个 Python workspace 的真实旧镜像回滚及新版恢复、旧 Java 烟测与新版 Python canary。首轮发布无旧 Python 项目的 SKIPPED 保持其历史含义。
 - 最终完成：原暂缓的独立重启、真实自动/手动压缩、新图片、B2八项负面/自然超时及真实UI已经关闭，Step3/6完成，原E1–R1设计范围授予AI_PYTHON_CLOSED_LOOP_PASS。Git push/merge及共享资源删除未执行，历史失败不改写；局限见最终证据。

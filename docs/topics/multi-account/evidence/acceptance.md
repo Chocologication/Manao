@@ -6,8 +6,8 @@
 - **MULTI_ACCOUNT_MVP_PASS：授予（2026-10-31）。** 依据：正式部署、真实迁移/策略/镜像 captcha/依赖隔离、用户 E1–E6、云端两账号隔离/8 项目/改密撤销/跨账号文件·Run·ticket·conversation·agent-task、真实终端 PTY/WS、AI 输出 SSE、自然到期、改密后后台 Run 继续、公开应用匿名、AI 入口回归全部有 PASS 证据；E7 由用户豁免；C1 由用户明确要求不处理且不重写 Git 历史。非阻断历史项见 §12.6。
 - **流程约束（用户 2026-10-30 23:46 明确要求）**：集群隧道/API 不可用时必须立即停止并请求用户恢复隧道，禁止自行绕过已批准隧道去直连集群 API 或使用任何替代通道；详见 §12.9。
 
-权威设计：[多账户与账号生命周期设计](../../../../docs/superpowers/specs/2026-10-29-multi-account-design.md)；
-实施计划：[多账号实施计划](../../../../docs/superpowers/plans/2026-10-29-multi-account-implementation-plan.md)；
+权威设计：[多账户与账号生命周期设计](../specs/2026-10-29-multi-account-design.md)；
+实施计划：[多账号实施计划](../plans/2026-10-29-multi-account-implementation-plan.md)；
 任务报告与独立复核：本地 SDD 目录 `.superpowers/sdd/2026-10-29-multi-account/`（该目录按仓库
 本地 exclude 配置不入库，仅作本工作分支的工作记录；结论以本文件为准）。
 

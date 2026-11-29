@@ -136,11 +136,11 @@ HistoryItem增加contentIndex:number、modelTruncated:boolean，kind增加thinki
 ## 9. 依据
 
 - [实施计划](../plans/2026-10-20-ai-streaming-reasoning-markdown-implementation-plan.md)。
-- [既有上下文设计](2026-10-19-ai-conversation-context-design.md)：本切片实施后仅覆盖thinking不展示约定，原存储/压缩/占用保留。
-- [上下文验收](../../../poc4/docs/evidence/ai-context/acceptance.md)、[Stage3确认](../../../poc4/docs/evidence/ai-stage3/acceptance.md)。
+- [既有上下文设计](../../ai-context/specs/2026-10-19-ai-conversation-context-design.md)：本切片实施后仅覆盖thinking不展示约定，原存储/压缩/占用保留。
+- [上下文验收](../../ai-context/evidence/acceptance.md)、[Stage3确认](../../ai-stage3/evidence/acceptance.md)。
 - DeepSeek：`https://api-docs.deepseek.com/guides/thinking_mode/`，2026-10-19本会话Context7/Firecrawl核对。
 - Pi：`https://github.com/earendil-works/pi/blob/main/packages/coding-agent/examples/sdk/README.md`；实现以本地锁定1.2.0源码/合同测试为准。
 - Spring SSE：`https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-ann-async.html`，2026-10-20 Context7核对heartbeat/async/连接失败。
 - Markdown：`https://github.com/remarkjs/react-markdown/blob/main/readme.md`，2026-10-19 Context7核对GFM/安全URL/HTML行为。
 
-2026-10-20 execution note: the opening status records the confirmed design's original planning authorization. Subsequent explicit user instructions authorized implementation/local commits and then cluster publication/real acceptance. The confirmed contract is retained; [output acceptance](../../../poc4/docs/evidence/ai-output/acceptance.md) owns local Approved at `c68c773`, three `a7d0041` images deployed, V14 once and four actual provider efforts verified. High/off checkpoints and max continuation passed, but combined round2 FAILED / low streaming timing UNVERIFIED; no whole real-E2E or user-acceptance PASS. Temporary instrumentation and disposable restore removed.
+2026-10-20 execution note: the opening status records the confirmed design's original planning authorization. Subsequent explicit user instructions authorized implementation/local commits and then cluster publication/real acceptance. The confirmed contract is retained; [output acceptance](../evidence/acceptance.md) owns local Approved at `c68c773`, three `a7d0041` images deployed, V14 once and four actual provider efforts verified. High/off checkpoints and max continuation passed, but combined round2 FAILED / low streaming timing UNVERIFIED; no whole real-E2E or user-acceptance PASS. Temporary instrumentation and disposable restore removed.

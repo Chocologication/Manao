@@ -1,6 +1,6 @@
 # AI streaming / reasoning / Markdown acceptance
 
-Updated 2026-10-20. Branch codex/ai-integration. Final product-suite baseline adb63f64d16e22b74b0d1fb818a44a53abf69489. This is the unique actual-status authority. [Design](../../../../docs/superpowers/specs/2026-10-20-ai-streaming-reasoning-markdown-design.md), [plan](../../../../docs/superpowers/plans/2026-10-20-ai-streaming-reasoning-markdown-implementation-plan.md), [release guide](../../../deploy/ai-context/README.md) own contracts/preparation.
+Updated 2026-10-20. Branch codex/ai-integration. Final product-suite baseline adb63f64d16e22b74b0d1fb818a44a53abf69489. This is the unique actual-status authority. [Design](../specs/2026-10-20-ai-streaming-reasoning-markdown-design.md), [plan](../plans/2026-10-20-ai-streaming-reasoning-markdown-implementation-plan.md), [release guide](../../../../poc4/deploy/ai-context/README.md) own contracts/preparation.
 
 ## Verdict
 

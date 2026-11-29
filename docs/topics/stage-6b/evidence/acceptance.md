@@ -2,7 +2,7 @@
 
 本文件是 Stage 6B「单用户工作台迁云」的唯一阶段验收记录。
 
-> **当前结论（2026-09-20）：STAGE6B_MVP_CLOUD_PASS，阶段已关闭。** 用户决定及证据边界见第 10 节；B6 版本记录闭环见第 9.5 节。6B 已通过合并提交 `860cdda` 纳入 master 并推送 origin/master，收尾提交为 `5059ab2`。部署及当前固定镜像以 [部署 README](../../../deploy/6b/README.md) 为准。
+> **当前结论（2026-09-20）：STAGE6B_MVP_CLOUD_PASS，阶段已关闭。** 用户决定及证据边界见第 10 节；B6 版本记录闭环见第 9.5 节。6B 已通过合并提交 `860cdda` 纳入 master 并推送 origin/master，收尾提交为 `5059ab2`。部署及当前固定镜像以 [部署 README](../../../../poc4/deploy/6b/README.md) 为准。
 >
 > **阅读顺序：** 第 10 节阶段结论 → 第 9 节当前受测版本的复测与后续 B6 闭环 → 第 8 节登录配置 → 第 1–7 节历史部署/验收轮次。第 9 节开头及原始 JSON 中的 B6 FAILED 是修正文档前的快照，后由第 9.5/10 节关闭。历史 BLOCKED、暂留项目和待办只代表其具名时点，不能当作当前状态或新的操作授权。
 
@@ -12,7 +12,7 @@
 - 记录者：Task 1（只读环境核实），全部结论来自本轮实测命令输出
 - 分支：`codex/poc4-stage-6b`，HEAD `0a7d8635bb0b1f83903c7ba1efb15ddf8bcede94`
 - 工作树：`D:/DeepLearning/MyProjects/Project_Manao/.worktree/poc4-stage-6b`
-- 工作树状态：无 tracked diff；唯一未跟踪文件为计划文档 `docs/superpowers/plans/2026-09-18-stage6b-cloud-workbench-implementation-plan.md`（现归档至[历史计划](../../../../docs/old_docs/superpowers/plans/2026-09-18-stage6b-cloud-workbench-implementation-plan.md)）
+- 工作树状态：无 tracked diff；唯一未跟踪文件为计划文档 `docs/superpowers/plans/2026-09-18-stage6b-cloud-workbench-implementation-plan.md`（现归档至[历史计划](../plans/2026-09-18-stage6b-cloud-workbench-implementation-plan.md)）
 - 凭据边界：kubeconfig 与 env 文件位于私有目录 `D:/DeepLearning/MyProjects/Project_Manao_kubeconfig/`，本文件只记录非敏感连接参数，不记录密码、token、证书内容。
 
 ## 1. 环境检查（Task 1，2026-09-18）

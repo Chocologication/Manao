@@ -1,8 +1,8 @@
 # Pi 第一阶段设计：真实读改测与失败修复
 
-日期：2026-10-13 编制，2026-10-14 自审修订。状态（2026-10-15 整分支审查修复后更新）：本文件是第一阶段实施计划的**设计基线**（编制时的"未实现、未部署、未验收"为历史快照，不再描述当前状态）。当前实施状态：Tasks 1–6 已在 `codex/ai-integration` 实现并通过任务级审查；最终整分支审查发现的跨接缝问题（1 Critical + 10 Important + 1 Minor）已修复并提交。真实验收状态：真实模型闭环、浏览器 E2E、云端 rollout 与 CNI enforcement 均 NOT_RUN，`PI_STAGE1_CODE_TEST_LOOP_PASS` 未授予。实施与验收边界以[实施计划](../plans/2026-10-13-pi-stage1-implementation-plan.md)与[实施记录](../../../poc4/docs/evidence/ai-stage1/acceptance.md)为准。
+日期：2026-10-13 编制，2026-10-14 自审修订。状态（2026-10-15 整分支审查修复后更新）：本文件是第一阶段实施计划的**设计基线**（编制时的"未实现、未部署、未验收"为历史快照，不再描述当前状态）。当前实施状态：Tasks 1–6 已在 `codex/ai-integration` 实现并通过任务级审查；最终整分支审查发现的跨接缝问题（1 Critical + 10 Important + 1 Minor）已修复并提交。真实验收状态：真实模型闭环、浏览器 E2E、云端 rollout 与 CNI enforcement 均 NOT_RUN，`PI_STAGE1_CODE_TEST_LOOP_PASS` 未授予。实施与验收边界以[实施计划](../plans/2026-10-13-pi-stage1-implementation-plan.md)与[实施记录](../evidence/acceptance.md)为准。
 
-依据：[已确认决定](../../research/2026-10-13-ai-integration-framework-evaluation.md#10-最小集成设计的已确认决定2026-10-13)、[四阶段拆分](../../research/2026-10-13-pi-minimal-integration-implementation-slicing.md)。工作目录 `.worktree/ai-integration`，分支 `codex/ai-integration`，当前代码基线 `ef852b7`；未提交的拆分文档与索引属于本轮规划，应保留。
+依据：[已确认决定](../../../research/2026-10-13-ai-integration-framework-evaluation.md#10-最小集成设计的已确认决定2026-10-13)、[四阶段拆分](../../../research/2026-10-13-pi-minimal-integration-implementation-slicing.md)。工作目录 `.worktree/ai-integration`，分支 `codex/ai-integration`，当前代码基线 `ef852b7`；未提交的拆分文档与索引属于本轮规划，应保留。
 
 ## 1. 交付目标与阶段范围
 
@@ -80,7 +80,7 @@ Pi 始终通过文件工具修改当前项目。这一选择不改变用户已�
 
 默认 task 1800 秒、单 build 600 秒、收尾 120 秒、最多 60 次工具调用／8 次构建。服务器可以降低上限；不允许模型增加上限。资源复用已有 Java runner 服务器策略。源码复制或挂载失败属于工具失败，明确报告，不在空目录中继续并误报成功。
 
-2026-10-18 预算补充：用户明确授权将工具/构建次数提高至 `180` / `20`，覆盖上一段历史次数；task/build/收尾时限不变。当前实施、测试与发布由 [任务预算记录](../../../poc4/docs/evidence/ai-task-budget/acceptance.md) 拥有，模型仍不能自行提高预算。
+2026-10-18 预算补充：用户明确授权将工具/构建次数提高至 `180` / `20`，覆盖上一段历史次数；task/build/收尾时限不变。当前实施、测试与发布由 [任务预算记录](../../ai-task-budget/evidence/acceptance.md) 拥有，模型仍不能自行提高预算。
 
 ## 6. 占用、通信与异常
 

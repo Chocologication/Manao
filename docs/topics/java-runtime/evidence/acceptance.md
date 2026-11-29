@@ -2,7 +2,7 @@
 
 本文件是「Java 项目运行环境升级」（`java-runtime-implementation` 计划）的唯一云端验收记录。
 
-> **当前结论（2026-09-22，Task 8 + C3 部署/验收轮）：集群部署与迁移完成；E2E 非 7200s 用例轮与 Maven 缓存专项验收 PASS（第 8 节）；正式 7200s 用例 WAIVED_BY_USER（用户自测，未执行）；一个验收遗留项 DELETING 待操作者处理（8.8）。** 既有 Stage 6B PASS（[stage-6b acceptance](../stage-6b/acceptance.md)）不因本计划改写。第 7 节为当日上午的服务器不可达记录（已恢复）。
+> **当前结论（2026-09-22，Task 8 + C3 部署/验收轮）：集群部署与迁移完成；E2E 非 7200s 用例轮与 Maven 缓存专项验收 PASS（第 8 节）；正式 7200s 用例 WAIVED_BY_USER（用户自测，未执行）；一个验收遗留项 DELETING 待操作者处理（8.8）。** 既有 Stage 6B PASS（[stage-6b acceptance](../../stage-6b/evidence/acceptance.md)）不因本计划改写。第 7 节为当日上午的服务器不可达记录（已恢复）。
 >
 > **2026-09-25 追加（第 9 节）：端口预检发布轮部署完成并通过 409 无副作用验证（PASS）；无 Actuator 的导入应用就绪限制记录为文档化限制（9.3，非通过项）。** 上述 2026-09-22 结论保持不变。
 >

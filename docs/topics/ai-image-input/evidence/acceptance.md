@@ -92,7 +92,7 @@ Worker 默认关闭图片输入。只有确认部署模型支持视觉后，设�
 
 真实部署需四端配套；worker 不挂项目 PVC。已存在的 workspace Pod 不会因为模板换镜像自动升级，必须在额外授权的发布阶段受控处理。不能将逻辑 EXPIRED 当作原图已物理删除，也不承诺撤回已交给厂商的在途请求。
 
-当前交付保留本地分支与工作树，不自动合并 master 或推送。详细实施依据见[计划](../../../../docs/superpowers/plans/2026-11-02-ai-image-input-implementation-plan.md)。
+当前交付保留本地分支与工作树，不自动合并 master 或推送。详细实施依据见[计划](../plans/2026-11-02-ai-image-input-implementation-plan.md)。
 
 
 ## 2026-11-03 获授权后的集群发布增量

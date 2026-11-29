@@ -17,7 +17,7 @@
 | 项目 | 当前结论 |
 | --- | --- |
 | 第三阶段的核心使命 | 用户基于实际使用确认提前完成；这是一项明确的用户验收决定 |
-| 第二阶段工程验收 | 仍未通过，保持 PAUSED / `PI_STAGE2_APPLICATION_FEEDBACK_PASS=NOT_GRANTED`；[原阻碍与待补证据](../ai-stage2/acceptance.md)继续保留，第三阶段的用户决定不补齐它们 |
+| 第二阶段工程验收 | 仍未通过，保持 PAUSED / `PI_STAGE2_APPLICATION_FEEDBACK_PASS=NOT_GRANTED`；[原阻碍与待补证据](../../ai-stage2/evidence/acceptance.md)继续保留，第三阶段的用户决定不补齐它们 |
 | 第四阶段与完整首版 | 接管、异常核对和手动继续仍属于后续范围；本次仅更新文档，没有新增实现或发布授权，也没有宣布完整 AI 首版通过 |
 
 本轮仅记录决定并同步阶段总览、决策记录、产品目标、Progress 与 AGENTS。没有修改产品代码、执行模型或 CRUD 测试、查询数据库、操作集群或部署；不授予新的自动化/独立验收 PASS 标识。第一阶段既有 PASS 和后续修复的验证边界保持原记录。

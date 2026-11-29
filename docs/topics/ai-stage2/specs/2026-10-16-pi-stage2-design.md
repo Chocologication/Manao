@@ -1,18 +1,18 @@
 # Pi 第二阶段设计：应用运行与反馈
 
-> 2026-10-18 用户明确将工具/构建预算改为 `180` / `20`，任务总时长仍为 `1800s`；该决定覆盖下文历史 `60` / `8` 值。实施、测试与发布证据见 [任务预算记录](../../../poc4/docs/evidence/ai-task-budget/acceptance.md)。其他约束保持原义，Stage 2 完整验收仍暂停且 NOT_GRANTED。
+> 2026-10-18 用户明确将工具/构建预算改为 `180` / `20`，任务总时长仍为 `1800s`；该决定覆盖下文历史 `60` / `8` 值。实施、测试与发布证据见 [任务预算记录](../../ai-task-budget/evidence/acceptance.md)。其他约束保持原义，Stage 2 完整验收仍暂停且 NOT_GRANTED。
 
-> 历史设计快照：下文的“尚未实现/仅规划”描述编写当时状态。后续授权的五项实现已审查提交至 `559f998`；当前测试、裁定、清理及真实验收缺项统一由 [Stage 2 实施记录](../../../poc4/docs/evidence/ai-stage2/acceptance.md) 拥有。原范围与规划历史保留，不能据本设计宣称云端阶段 PASS。
+> 历史设计快照：下文的“尚未实现/仅规划”描述编写当时状态。后续授权的五项实现已审查提交至 `559f998`；当前测试、裁定、清理及真实验收缺项统一由 [Stage 2 实施记录](../evidence/acceptance.md) 拥有。原范围与规划历史保留，不能据本设计宣称云端阶段 PASS。
 
 日期：2026-10-16。状态：设计与实施计划，尚未实现第二阶段。本轮仅授权规划与交接，不启动模型任务、不部署、不操作运行资源。
 
-依据：[已确认决定](../../research/2026-10-13-ai-integration-framework-evaluation.md#10-最小集成设计的已确认决定2026-10-13)、[四阶段拆分](../../research/2026-10-13-pi-minimal-integration-implementation-slicing.md)。配套：[实施计划](../plans/2026-10-16-pi-stage2-implementation-plan.md)、[实施提示词](../plans/2026-10-16-pi-stage2-agent-handoff.md)。
+依据：[已确认决定](../../../research/2026-10-13-ai-integration-framework-evaluation.md#10-最小集成设计的已确认决定2026-10-13)、[四阶段拆分](../../../research/2026-10-13-pi-minimal-integration-implementation-slicing.md)。配套：[实施计划](../plans/2026-10-16-pi-stage2-implementation-plan.md)、[实施提示词](../plans/2026-10-16-pi-stage2-agent-handoff.md)。
 
 ## 1. 结论与范围
 
 第二阶段只接通这条路径：已有应用运行 → Agent 取得项目写入占用 → 停止旧 Run 并确认退出 → 修改与构建 → 创建新 Run → 观察状态、日志和 HTTP → 根据真实错误修复并再次创建 Run。Pi 决定具体步骤；后端执行必要前置条件，不新增固定工作流。
 
-第一阶段已经取得 `PI_STAGE1_CODE_TEST_LOOP_PASS`，证据由[第一阶段实施记录](../../../poc4/docs/evidence/ai-stage1/acceptance.md)第 8 节拥有；本次只核对记录，没有重新运行该验收。该记录的 §8.7 还记载了后续 revision-cache 修复：本地回归与部署完成，但部署后的浏览器点击路径未复验。这一限制不撤销此前闭环 PASS，也不能被写成新版本已获完整 PASS。
+第一阶段已经取得 `PI_STAGE1_CODE_TEST_LOOP_PASS`，证据由[第一阶段实施记录](../../ai-stage1/evidence/acceptance.md)第 8 节拥有；本次只核对记录，没有重新运行该验收。该记录的 §8.7 还记载了后续 revision-cache 修复：本地回归与部署完成，但部署后的浏览器点击路径未复验。这一限制不撤销此前闭环 PASS，也不能被写成新版本已获完整 PASS。
 
 第二阶段不是书籍 CRUD/MySQL 业务验收，不提供 SQL、自由 Shell、暂停接管、手动续跑、多 Agent、MCP/Skills 平台。HTTP 首先只提供 GET；这是满足本阶段反馈目标的实现收敛，不是取消第三阶段写请求。
 

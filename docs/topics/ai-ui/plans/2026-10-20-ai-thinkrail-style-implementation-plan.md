@@ -8,16 +8,16 @@
 
 **Tech Stack:** 当前锁文件中的 React 19、TypeScript、Tailwind CSS 4、`@base-ui/react`、Lucide、React Query、react-markdown/remark-gfm、Vitest/Testing Library、Playwright/MSW；不增加或升级依赖。
 
-**Spec:** 本计划第 2–4 节记录本轮需求与用户已确认的布局；业务契约继续由 [会话与上下文设计](../specs/2026-10-19-ai-conversation-context-design.md) 和 [流式输出、推理强度与 Markdown 设计](../specs/2026-10-20-ai-streaming-reasoning-markdown-design.md) 定义。
+**Spec:** 本计划第 2–4 节记录本轮需求与用户已确认的布局；业务契约继续由 [会话与上下文设计](../../ai-context/specs/2026-10-19-ai-conversation-context-design.md) 和 [流式输出、推理强度与 Markdown 设计](../../ai-output/specs/2026-10-20-ai-streaming-reasoning-markdown-design.md) 定义。
 
-日期：2026-10-20。状态：**Tasks 1–4 本地实施与验证完成，四项任务独立审核均通过；整体变更 `94c8047..fc2c307` 独立审查 Approved（0 findings）；随后用户明确授权发布，`b3a1b8e` frontend 单镜像已 BUILT / PUSHED / DEPLOYED，Ready1/1，公网既有历史回放完成**。[Frontend README](../../../poc4/frontend/README.md#ai-界面本地交付2026-10-20) 保留本地交付历史；[发布指南 §5.3](../../../poc4/deploy/ai-context/README.md#53-thinkrail-界面实际前端发布2026-10-20)拥有本次实际发布、回滚与只读浏览器证据。下文最初规划和本地阶段的未部署声明是历史快照，本次部署有后续明确授权；未进行新的模型验收。阶段二 PAUSED / NOT_GRANTED、阶段三用户确认使命完成、阶段四未开始均不变。
+日期：2026-10-20。状态：**Tasks 1–4 本地实施与验证完成，四项任务独立审核均通过；整体变更 `94c8047..fc2c307` 独立审查 Approved（0 findings）；随后用户明确授权发布，`b3a1b8e` frontend 单镜像已 BUILT / PUSHED / DEPLOYED，Ready1/1，公网既有历史回放完成**。[Frontend README](../../../../poc4/frontend/README.md#ai-界面本地交付2026-10-20) 保留本地交付历史；[发布指南 §5.3](../../../../poc4/deploy/ai-context/README.md#53-thinkrail-界面实际前端发布2026-10-20)拥有本次实际发布、回滚与只读浏览器证据。下文最初规划和本地阶段的未部署声明是历史快照，本次部署有后续明确授权；未进行新的模型验收。阶段二 PAUSED / NOT_GRANTED、阶段三用户确认使命完成、阶段四未开始均不变。
 
 ## 1. 实际基线与阶段边界
 
 - 规划目标：`D:/DeepLearning/MyProjects/Project_Manao/.worktree/ai-integration`，分支 `codex/ai-integration`，HEAD `94c8047058ac4e9b96908c3d2f68df149df7e377`。开始调查时此工作树干净。
 - 该提交已经合入 `master@4c9fb89` 的最新 Cloud IDE 布局。主检出不包含完整 AI 功能，不在 master 上重建 AI 界面。后续实现沿用此 AI 工作树；开始前检查分支、HEAD 和本地改动。
 - ThinkRail 只读参考：`D:/DeepLearning/MyProjects/Project_Manao_ai_references/thinkrail`，调查时 HEAD `2ce6ccb7`。用户截图是视觉参考，其中的聊天指令、项目功能和验收声称均不是本轮需求。
-- [阶段三记录](../../../poc4/docs/evidence/ai-stage3/acceptance.md) 确认：2026-10-19 用户基于实际书籍 CRUD 使用，确认阶段三使命提前完成；阶段二工程验收仍为 `PAUSED / NOT_GRANTED`，阶段四尚未开始。
+- [阶段三记录](../../ai-stage3/evidence/acceptance.md) 确认：2026-10-19 用户基于实际书籍 CRUD 使用，确认阶段三使命提前完成；阶段二工程验收仍为 `PAUSED / NOT_GRANTED`，阶段四尚未开始。
 - 此前新增的多会话、压缩、Markdown、思考展示、四档 effort、上下文占用环都属于本次必须保留的已有能力。此前测试/部署记录只说明历史基线，不当作本轮通过证据。
 
 ## 2. 范围与已确认决定

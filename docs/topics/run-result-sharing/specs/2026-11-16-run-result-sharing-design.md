@@ -1,6 +1,6 @@
 # 运行结果分享设计
 
-日期：2026-11-16。状态：Task 1–5 独立审查 PASS，最终整分支 READY、零未关闭发现；本地真实闭环及精确资源/服务/测试schema收尾 PASS。默认标题修正后的真实E2E NOT_RERUN，旧通过快照与前两轮失败保留，云端发布 `NOT_RUN`。当前证据和环境限制见[验收记录](../../../poc4/docs/evidence/run-result-sharing/acceptance.md)。
+日期：2026-11-16。状态：Task 1–5 独立审查 PASS，最终整分支 READY、零未关闭发现；本地真实闭环及精确资源/服务/测试schema收尾 PASS。默认标题修正后的真实E2E NOT_RERUN，旧通过快照与前两轮失败保留，云端发布 `NOT_RUN`。当前证据和环境限制见[验收记录](../evidence/acceptance.md)。
 
 调研基线：主 checkout 的 `master` / `16022d2`。文档分支：`codex/run-result-sharing-plan`。后续实施以实际 checkout 为准，重新核对迁移序号，不把此 SHA 作为永久基线。
 
@@ -57,18 +57,18 @@ flowchart LR
 
 | 位置 | 事实及设计影响 |
 | --- | --- |
-| [RunPanel.tsx](../../../poc4/frontend/src/components/runs/RunPanel.tsx) | `selectedRun` 与 `activeRun` 分离；入口绑定 `selectedRun`，不复用“能否启动运行”的权限条件 |
-| [run.ts](../../../poc4/frontend/src/contracts/run.ts) | `isRunTerminalState` 已有四种终态判断 |
-| [JdbcLogStore.java](../../../poc4/backend/src/main/java/com/manao/poc4/log/JdbcLogStore.java) | `loadChunks(runId)` 单次查询按 `seq` 读取全部当前保留 chunks，可直接复用 |
-| [RunLogWindow.java](../../../poc4/backend/src/main/java/com/manao/poc4/log/RunLogWindow.java) | 正常日志窗口为 5 MiB；分享不增加第二次裁剪，直接复制实际读到的内容 |
-| [RunLogService.java](../../../poc4/backend/src/main/java/com/manao/poc4/log/RunLogService.java) | 内存窗口可能比数据库清理后的内容更旧，不能作为快照权威源 |
-| [RunObservationService.java](../../../poc4/backend/src/main/java/com/manao/poc4/run/RunObservationService.java) | 正常收尾先补采日志再落终态；本功能不强化为“采集绝对完整”合同 |
-| [RunStore.java](../../../poc4/backend/src/main/java/com/manao/poc4/run/RunStore.java)、[RunPolicy.java](../../../poc4/backend/src/main/java/com/manao/poc4/run/RunPolicy.java) | `findRunForOwner` 和持久化 `policyJson` 提供运行事实；环境使用该次运行的快照 |
-| [WorkspaceJdbcStore.java](../../../poc4/backend/src/main/java/com/manao/poc4/workspace/WorkspaceJdbcStore.java)、[ProjectDeletionRepository.java](../../../poc4/backend/src/main/java/com/manao/poc4/project/ProjectDeletionRepository.java) | 项目删除使用 project 行锁，并删除源 Run/日志；分享创建沿用该锁顺序，分享表不参与源数据删除 |
-| [RuntimeMaintenanceLoop.java](../../../poc4/backend/src/main/java/com/manao/poc4/config/RuntimeMaintenanceLoop.java) | 已有独立保护的维护调度；增加每 2 小时一次的分享回收，不改变源日志七天规则 |
-| [AppRouter.tsx](../../../poc4/frontend/src/app/AppRouter.tsx)、[httpClient.ts](../../../poc4/frontend/src/api/httpClient.ts) | 有保护路由和 `auth:false`；公共页面放在 `RequireAuth` 外，公开请求不携带登录令牌 |
-| [AccountPanel.tsx](../../../poc4/frontend/src/components/shell/AccountPanel.tsx) | 项目列表与工作台复用的账户入口，适合新增“我的分享” |
-| [nginx.conf](../../../poc4/frontend/deploy/nginx.conf) | 已有 SPA fallback；无需为 `/shares/:token` 新增独立部署服务 |
+| [RunPanel.tsx](../../../../poc4/frontend/src/components/runs/RunPanel.tsx) | `selectedRun` 与 `activeRun` 分离；入口绑定 `selectedRun`，不复用“能否启动运行”的权限条件 |
+| [run.ts](../../../../poc4/frontend/src/contracts/run.ts) | `isRunTerminalState` 已有四种终态判断 |
+| [JdbcLogStore.java](../../../../poc4/backend/src/main/java/com/manao/poc4/log/JdbcLogStore.java) | `loadChunks(runId)` 单次查询按 `seq` 读取全部当前保留 chunks，可直接复用 |
+| [RunLogWindow.java](../../../../poc4/backend/src/main/java/com/manao/poc4/log/RunLogWindow.java) | 正常日志窗口为 5 MiB；分享不增加第二次裁剪，直接复制实际读到的内容 |
+| [RunLogService.java](../../../../poc4/backend/src/main/java/com/manao/poc4/log/RunLogService.java) | 内存窗口可能比数据库清理后的内容更旧，不能作为快照权威源 |
+| [RunObservationService.java](../../../../poc4/backend/src/main/java/com/manao/poc4/run/RunObservationService.java) | 正常收尾先补采日志再落终态；本功能不强化为“采集绝对完整”合同 |
+| [RunStore.java](../../../../poc4/backend/src/main/java/com/manao/poc4/run/RunStore.java)、[RunPolicy.java](../../../../poc4/backend/src/main/java/com/manao/poc4/run/RunPolicy.java) | `findRunForOwner` 和持久化 `policyJson` 提供运行事实；环境使用该次运行的快照 |
+| [WorkspaceJdbcStore.java](../../../../poc4/backend/src/main/java/com/manao/poc4/workspace/WorkspaceJdbcStore.java)、[ProjectDeletionRepository.java](../../../../poc4/backend/src/main/java/com/manao/poc4/project/ProjectDeletionRepository.java) | 项目删除使用 project 行锁，并删除源 Run/日志；分享创建沿用该锁顺序，分享表不参与源数据删除 |
+| [RuntimeMaintenanceLoop.java](../../../../poc4/backend/src/main/java/com/manao/poc4/config/RuntimeMaintenanceLoop.java) | 已有独立保护的维护调度；增加每 2 小时一次的分享回收，不改变源日志七天规则 |
+| [AppRouter.tsx](../../../../poc4/frontend/src/app/AppRouter.tsx)、[httpClient.ts](../../../../poc4/frontend/src/api/httpClient.ts) | 有保护路由和 `auth:false`；公共页面放在 `RequireAuth` 外，公开请求不携带登录令牌 |
+| [AccountPanel.tsx](../../../../poc4/frontend/src/components/shell/AccountPanel.tsx) | 项目列表与工作台复用的账户入口，适合新增“我的分享” |
+| [nginx.conf](../../../../poc4/frontend/deploy/nginx.conf) | 已有 SPA fallback；无需为 `/shares/:token` 新增独立部署服务 |
 
 ## 4. 数据与公开合同
 

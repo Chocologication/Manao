@@ -1,12 +1,12 @@
 # AI 任务可靠收尾修复设计
 
-设计日期：2026-10-25。2026-10-26 状态：Task 1–8、本地验证及整分支独立审查完成，LOCAL_REPAIR_VERIFIED；生产修复代码终点为5739d1b。实际证据、已知限制与保留项见[验收记录](../../../poc4/docs/evidence/ai-terminal-settlement/acceptance.md)及[最终审查](../../../poc4/docs/evidence/ai-terminal-settlement/review.md)。该本地审查之后，用户另行授权并完成758aae6集群发布和一次最小真实模型收尾验证，DEPLOYED_SMOKE_VERIFIED，见验收第8节。完整云端故障矩阵NOT_RUN，原故障Task NOT_REPAIRED，Stage2 PAUSED/NOT_GRANTED；未Git push/merge。
+设计日期：2026-10-25。2026-10-26 状态：Task 1–8、本地验证及整分支独立审查完成，LOCAL_REPAIR_VERIFIED；生产修复代码终点为5739d1b。实际证据、已知限制与保留项见[验收记录](../evidence/acceptance.md)及[最终审查](../evidence/review.md)。该本地审查之后，用户另行授权并完成758aae6集群发布和一次最小真实模型收尾验证，DEPLOYED_SMOKE_VERIFIED，见验收第8节。完整云端故障矩阵NOT_RUN，原故障Task NOT_REPAIRED，Stage2 PAUSED/NOT_GRANTED；未Git push/merge。
 
 ## 1. 目标与事实
 
 目标：短暂的项目锁竞争、回调丢失、后端或 Worker 重启，都不能让已结束的 AI 任务无限显示 RUNNING；同时，任何未知副作用都不能被当作已停止，从而提前释放项目写权限。
 
-依据：[调查报告](../../../poc4/docs/evidence/ai-output/terminal-settlement-20261025.md)、[隔离实验](../../../poc4/docs/evidence/ai-output/terminal-settlement-race-safe.json)。故障机制已复现，历史 binlog 强烈支持恢复巡检锁竞争；历史 HTTP 409 没有抓包记录，不将推断升级为已观测事实。
+依据：[调查报告](../../ai-output/evidence/terminal-settlement-20261025.md)、[隔离实验](../../ai-output/evidence/terminal-settlement-race-safe.json)。故障机制已复现，历史 binlog 强烈支持恢复巡检锁竞争；历史 HTTP 409 没有抓包记录，不将推断升级为已观测事实。
 
 - `AgentTaskService.applyProgress` 与 Run 巡检争抢 `ProjectLifecycleGate`。
 - `ProgressChain` 立即重试一次后吞异常，最后消息和终态都可能丢失。
