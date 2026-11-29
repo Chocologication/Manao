@@ -11,7 +11,7 @@
 | `development-network-policy.yaml` | 开发构建 Pod 的 manifest 层出口隔离（仅 DNS + 公网 HTTP/HTTPS）。真实 CNI enforcement 在本轮获得集群授权前为 NOT_RUN |
 
 状态（2026-10-14）：源码 Tasks 1–5 已实现并本地验证；harness、fixture 与发布准备已编写并通过静态检查。真实模型闭环、集群 rollout、CNI enforcement 实测与浏览器 E2E 为 NOT_RUN——确切缺失条件见
-[poc4/docs/evidence/ai-stage1/acceptance.md](../../docs/evidence/ai-stage1/acceptance.md)。`PI_STAGE1_CODE_TEST_LOOP_PASS` 为 NOT_GRANTED。
+[docs/topics/ai-stage1/evidence/acceptance.md](../../../docs/topics/ai-stage1/evidence/acceptance.md)。`PI_STAGE1_CODE_TEST_LOOP_PASS` 为 NOT_GRANTED。
 
 ## 1. 前置条件（每项都必须在本轮开始前真实存在）
 

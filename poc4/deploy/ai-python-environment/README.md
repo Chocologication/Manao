@@ -1,6 +1,6 @@
 # AI Python 环境：发布、验收与回滚
 
-2026-11-05：首轮发布、后续UI/依赖故障/回滚及[最后一组真实验证](../../docs/evidence/ai-python-environment/final-verification-20261105.md)已完成，独立gate审查APPROVE，授予设计范围内AI_PYTHON_CLOSED_LOOP_PASS。真实自动压缩暴露空摘要问题后已修复并只更新worker66d5968；历史失败和分组件tuple继续保留。后续再次发布仍需核对该轮源码、目标与任务状态。
+2026-11-05：首轮发布、后续UI/依赖故障/回滚及[最后一组真实验证](../../../docs/topics/ai-python-environment/evidence/final-verification-20261105.md)已完成，独立gate审查APPROVE，授予设计范围内AI_PYTHON_CLOSED_LOOP_PASS。真实自动压缩暴露空摘要问题后已修复并只更新worker66d5968；历史失败和分组件tuple继续保留。后续再次发布仍需核对该轮源码、目标与任务状态。
 
 ## 1. 构建与不可变身份
 
@@ -99,7 +99,7 @@ pnpm -C poc4/frontend exec playwright test --config playwright.ai-python.config.
 
 该配置没有 webServer、模型 mock 或自动重试，且关闭 trace/screenshot/video 防止凭据进入附件。两场景各验证 test 组 uv 依赖→真实断言失败→main 组依赖→修复→syntax/pytest→当前 Run 事实；第一轮不得改写测试。手动 compact 后同会话第二轮修改、重新验证并运行；FastAPI 使用 `/health/ready` 与 `/api/demo`，console 比对完整日志独立输出行。采集 task/tool/operation/Run 身份、前后 revision/hash 和 owner-safe 结果；真实 provider/model 配置标识及 imageID 由操作者脱敏附录，绝不保存密钥。
 
-脚本不删除项目，FastAPI 成功 Run 保留用于核查；失败不自动重放 mutation/模型请求。实际清理必须另按 owner/project/task 限定核对：无 pending operation/live claim、同 task 的 build Job/Pod 确实不存在、终态和占用释放；应用 Run 与项目 PVC 的保留/停止/删除分别记录。完成本脚本仍须补[验收矩阵](../../docs/evidence/ai-python-environment/acceptance.md)的云故障、Java、图片和资源证据，才可授予闭环标签。
+脚本不删除项目，FastAPI 成功 Run 保留用于核查；失败不自动重放 mutation/模型请求。实际清理必须另按 owner/project/task 限定核对：无 pending operation/live claim、同 task 的 build Job/Pod 确实不存在、终态和占用释放；应用 Run 与项目 PVC 的保留/停止/删除分别记录。完成本脚本仍须补[验收矩阵](../../../docs/topics/ai-python-environment/evidence/acceptance.md)的云故障、Java、图片和资源证据，才可授予闭环标签。
 
 ## 5. 回滚
 
@@ -107,4 +107,4 @@ pnpm -C poc4/frontend exec playwright test --config playwright.ai-python.config.
 
 保留 additive V20、历史 NULL、新 task 快照、锁文件、journal/receipt 和所有 PVC；不删除列、不重置 schema、不删平台 MySQL PVC。旧版本 Flyway 的 future migration/validate 行为必须在 disposable schema 用真实旧产物验证，不能现场关闭 validate 掩盖不兼容。回退后只在专用 disposable 项目验证旧 Java 路径，恢复用户入口前记录真实结果。
 
-本轮真实演练见[回滚证据](../../docs/evidence/ai-python-environment/rollback-20261105.json)：旧 backend Flyway 接受 V20、旧 runner 能运行新 lock；但旧 pytest build 入口与 agent test-group 协议不存在。因此回滚只能在关闭 Python/AI 准入的维护窗口验证旧 Java 能力，不能将新功能流量交给旧版。恢复后核对当前 image 配置、同 Pod/PVC、源文件与 durable 摘要，再撤维护；新 Python syntax/pytest 和 FastAPI GET 已通过。操作者[精确故障工具](operators/README.md)与 [Flyway 探针](operators/RollbackFlywayProbe.java)不链接到产品；详细目标/凭据留在仓库外。
+本轮真实演练见[回滚证据](../../../docs/topics/ai-python-environment/evidence/rollback-20261105.json)：旧 backend Flyway 接受 V20、旧 runner 能运行新 lock；但旧 pytest build 入口与 agent test-group 协议不存在。因此回滚只能在关闭 Python/AI 准入的维护窗口验证旧 Java 能力，不能将新功能流量交给旧版。恢复后核对当前 image 配置、同 Pod/PVC、源文件与 durable 摘要，再撤维护；新 Python syntax/pytest 和 FastAPI GET 已通过。操作者[精确故障工具](operators/README.md)与 [Flyway 探针](operators/RollbackFlywayProbe.java)不链接到产品；详细目标/凭据留在仓库外。

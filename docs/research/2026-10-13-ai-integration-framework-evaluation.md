@@ -1,6 +1,6 @@
 # Manao 自主编程 Agent 集成选型评估
 
-日期：2026-10-13。Manao 调研基线：`master@5e08a9e`。状态（2026-10-15 更新）：本文是**选型与设计的历史基线**（编制时“尚未实施集成或部署验收”为历史快照，不再描述当前状态）。当前实施状态：用户已选定 Pi SDK 方向，Pi 第一阶段 Tasks 1–6 已实现、通过任务级审查并完成最终整分支审查的跨接缝修复；真实验收状态：真实模型闭环与部署验收 NOT_RUN，`PI_STAGE1_CODE_TEST_LOOP_PASS` 未授予。最新状态以[实施计划](../superpowers/plans/2026-10-13-pi-stage1-implementation-plan.md)与[实施记录](../../poc4/docs/evidence/ai-stage1/acceptance.md)为准。后续决定与计划见第 10 节。
+日期：2026-10-13。Manao 调研基线：`master@5e08a9e`。状态（2026-10-15 更新）：本文是**选型与设计的历史基线**（编制时“尚未实施集成或部署验收”为历史快照，不再描述当前状态）。当前实施状态：用户已选定 Pi SDK 方向，Pi 第一阶段 Tasks 1–6 已实现、通过任务级审查并完成最终整分支审查的跨接缝修复；真实验收状态：真实模型闭环与部署验收 NOT_RUN，`PI_STAGE1_CODE_TEST_LOOP_PASS` 未授予。最新状态以[实施计划](../topics/ai-stage1/plans/2026-10-13-pi-stage1-implementation-plan.md)与[实施记录](../topics/ai-stage1/evidence/acceptance.md)为准。后续决定与计划见第 10 节。
 
 ## 1. 结论
 
@@ -193,7 +193,7 @@ flowchart TD
 
 ### 10.1 待审阅的开发执行方案
 
-原实现顺序见 [Pi 最小集成的实现拆分建议](2026-10-13-pi-minimal-integration-implementation-slicing.md)：真实读改测、应用运行反馈、CRUD 与用户验收、接管和异常恢复。第一阶段已实现，2026-10-15 真实云端验收和 `PI_STAGE1_CODE_TEST_LOOP_PASS` 由[实施记录第 8 节](../../poc4/docs/evidence/ai-stage1/acceptance.md)拥有，后续 revision 修复验证限制见第 8.7 节。第二阶段[设计](../superpowers/specs/2026-10-16-pi-stage2-design.md)、[五任务计划](../superpowers/plans/2026-10-16-pi-stage2-implementation-plan.md)与[实施提示词](../superpowers/plans/2026-10-16-pi-stage2-agent-handoff.md)对应的代码和发布已完成，但[真实验收](../../poc4/docs/evidence/ai-stage2/acceptance.md)未通过且暂停。第三阶段使命已由用户基于实际使用于2026-10-19确认提前完成（§10.2）；第四阶段仍属后续范围。第一阶段固定 Maven goal、只读-copy构建继续复用；下述早期通用执行提案由具体阶段设计收敛，不作为自由 Shell 的实施指令。
+原实现顺序见 [Pi 最小集成的实现拆分建议](2026-10-13-pi-minimal-integration-implementation-slicing.md)：真实读改测、应用运行反馈、CRUD 与用户验收、接管和异常恢复。第一阶段已实现，2026-10-15 真实云端验收和 `PI_STAGE1_CODE_TEST_LOOP_PASS` 由[实施记录第 8 节](../topics/ai-stage1/evidence/acceptance.md)拥有，后续 revision 修复验证限制见第 8.7 节。第二阶段[设计](../topics/ai-stage2/specs/2026-10-16-pi-stage2-design.md)、[五任务计划](../topics/ai-stage2/plans/2026-10-16-pi-stage2-implementation-plan.md)与[实施提示词](../topics/ai-stage2/plans/2026-10-16-pi-stage2-agent-handoff.md)对应的代码和发布已完成，但[真实验收](../topics/ai-stage2/evidence/acceptance.md)未通过且暂停。第三阶段使命已由用户基于实际使用于2026-10-19确认提前完成（§10.2）；第四阶段仍属后续范围。第一阶段固定 Maven goal、只读-copy构建继续复用；下述早期通用执行提案由具体阶段设计收敛，不作为自由 Shell 的实施指令。
 
 建议使用稳定 Pi coding SDK，在单独的 Agent 控制进程中调用云端模型；Manao 后端继续作为项目身份、写入占用、审批及 Run 的权威。首版新增独立开发执行 Job，复用 Java runner 的工具链、当前项目源码挂载与私有 Maven 缓存。它负责一次受控 Shell／构建／测试命令，不复用应用 Run 的状态与控制目录。开发命令串行执行；命令退出并核对改动后刷新文件版本，再通过既有 Run 启动应用验证。
 
@@ -208,6 +208,6 @@ Pi 快照 `7d75a0e3` 的 SDK 接入使用 `ModelRuntime` 配置 provider/baseUrl
 
 ### 10.2 第三阶段使命提前完成的用户决定（2026-10-19）
 
-用户明确表示：第二阶段依然不视为通过；实际使用当前AI集成已经能够实现书籍数据CRUD，因此认为第三阶段提前完成其使命。该判断承接原“书籍CRUD与用户验收”目标，现记为**第三阶段使命经用户实际使用验收，提前完成**，详情由[第三阶段用户确认记录](../../poc4/docs/evidence/ai-stage3/acceptance.md)拥有。
+用户明确表示：第二阶段依然不视为通过；实际使用当前AI集成已经能够实现书籍数据CRUD，因此认为第三阶段提前完成其使命。该判断承接原“书籍CRUD与用户验收”目标，现记为**第三阶段使命经用户实际使用验收，提前完成**，详情由[第三阶段用户确认记录](../topics/ai-stage3/evidence/acceptance.md)拥有。
 
 第三阶段不再作为默认待启动的独立实现轮次。该用户决定与第二阶段工程验收分别记录：第二阶段保持PAUSED / NOT_GRANTED及其原失败、待补证据；不因书籍CRUD可用改授第二阶段PASS。原独立接口/数据库/重启持久化验收建议保持历史设计，本轮没有补造逐项工程测试或运行身份。第四阶段接管与异常恢复仍是后续范围，本次只授权更新文档。

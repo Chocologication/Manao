@@ -21,7 +21,7 @@ Files:
 
 ## 0. Accepted build baseline (closed and integrated 2026-09-20)
 
-The [acceptance record](../../docs/evidence/stage-6b/acceptance.md), section 10, is the
+The [acceptance record](../../../docs/topics/stage-6b/evidence/acceptance.md), section 10, is the
 authority for what was measured. The versions currently deployed and accepted
 (redeploy with exactly these digests to reproduce the accepted build; never
 redeploy a floating tag):
@@ -42,7 +42,7 @@ increment (2026-09-22, `java-runtime-implementation` plan) adds deployment surfa
 (section 10) on top of this baseline; the currently deployed backend/frontend
 images belong to that increment, and its deployment decisions, resolved image
 digests and acceptance results are recorded in
-[poc4/docs/evidence/java-runtime/acceptance.md](../../docs/evidence/java-runtime/acceptance.md)
+[docs/topics/java-runtime/evidence/acceptance.md](../../../docs/topics/java-runtime/evidence/acceptance.md)
 sections 8–9. The old 6B PASS stays untouched by those rounds.
 
 ## 1. Build and publish the backend image
@@ -520,7 +520,7 @@ per-project caches. This section describes the deployment surface; since
 2026-09-22 the runtime-deps env wiring ships in-repo (`backend.yaml` +
 `configmap.yaml`, see section 6). Deployment outcomes, resolved image
 tags/digests, checklist results and the E2E run are recorded in
-[poc4/docs/evidence/java-runtime/acceptance.md](../../docs/evidence/java-runtime/acceptance.md)
+[docs/topics/java-runtime/evidence/acceptance.md](../../../docs/topics/java-runtime/evidence/acceptance.md)
 sections 8–9, never by rewriting the closed 6B PASS above.
 
 ### 10.1 RBAC increment (apply before the new backend rolls)
@@ -656,7 +656,7 @@ backend predates V10, has no `MANAO_PYTHON_RUNNER_IMAGE`, and its schema reports
 version 9. Deployment execution and the cloud acceptance round belong to a
 separate authorized step (plan Task 11); this document only records what must be
 built, configured, checked and how to roll back. Evidence goes to
-[poc4/docs/evidence/python-runtime/acceptance.md](../../docs/evidence/python-runtime/acceptance.md)
+[docs/topics/python-runtime/evidence/acceptance.md](../../../docs/topics/python-runtime/evidence/acceptance.md)
 — which at this point contains only implementation-level evidence, never a cloud
 PASS.
 

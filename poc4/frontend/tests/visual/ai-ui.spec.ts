@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
-const screenshots = resolve('..', 'docs/evidence/ai-ui/screenshots');
+const screenshots = resolve('..', '..', 'docs/topics/ai-ui/evidence/screenshots');
 async function openAI(page: Page, theme = 'lab') {
   await page.addInitScript(t => localStorage.setItem('manao.appearance.v1', t), theme);
   await page.goto('/login');
