@@ -56,6 +56,8 @@
 
 ## 最近一次整合与清理
 
+2026-11-30，代码库整理阶段四（PR #13）以 merge commit 合入 master：按[整理设计](topics/codebase-organization/specs/2026-11-28-codebase-organization-design.md) §8.4 与[阶段四计划](topics/codebase-organization/plans/2026-11-30-codebase-organization-stage4.md)分两提交拆分前端 README（`bbd9407` 纯 `git mv` 将原 `poc4/frontend/README.md` 迁至[前端变更记录](topics/ai-ui/evidence/frontend-change-record.md)，Git 识别 100% rename；`bf94422` 改写 5 份文件内 10 条相对链接、新建精简 `poc4/frontend/README.md` 并同步更新 [docs/README.md](README.md) 导航与历史路径对照表）；全仓库离线坏链维持既有 11 条零新增，39 个受保护文件与 22 份 Playwright 配置零改动，Codex 两轮实施后独立只读复审 APPROVED。本次仅改动 Markdown 文档，依赖安装、构建、单测、Playwright/视觉测试（`ai-ui.spec.ts`）与云端/数据库操作均为 NOT_RUN（因本条随 PR #13 一并提交，未记录合入时生成的 merge commit SHA，具体以 PR #13 合入记录为准）。
+
 2026-11-29，代码库整理阶段三（PR #11，合并提交 `8854288`）以 merge commit 合入 master：按[整理设计](topics/codebase-organization/specs/2026-11-28-codebase-organization-design.md) §8.3 分两提交完成文档树合并（`c7a50a4` 纯 `git mv` 迁移 317 个文件，`1b7268e` 改写 96 份 Markdown 相对链接、合并导航至 [docs/README.md](README.md) 与 [历史归档说明](archive/README.md) 并移除 `poc4/docs/README.md`，同步更新 `AGENTS.md`、`.gitignore`、5 份现行说明及 3 处代码/清单路径）；全仓库离线坏链维持既有 11 条零新增，39 个受保护文件字节不变，Codex 独立只读复审 PASS。此前阶段一（PR #9，`27237ad`，取消跟踪 31 个误入库本地文件并补 `.editorconfig`）与阶段二（PR #10，`bf10246`，删除 `poc1/`、`poc2/` 等 52 个遗留文件，整理前基线存于 annotated tag `pre-reorg-2026-11` / `b728149`）已于 2026-11-28 合入。上述整理均不触碰云端部署、数据库或视觉测试套件（`ai-ui.spec.ts` 为 NOT_RUN）。
 
 2026-10-29，用户授权将 AI 集成内容同步到 master 并推送远端。内容来源 `e1da794a94166ddd7ca0abdeed5f1a30cbb607bd`，master 父提交 `77f543e8f659267e8a6902ddf811cdb1b44b3cc2`；采用普通单父提交保留 master 历史和独有 `.zcode/config.json` 配置，不导入 AI 分支提交拓扑。另清除一处源脚本尾随空格并更新本页当前状态；实际 Git 推送结果独立核验，不以源码同步扩大阶段验收结论。
