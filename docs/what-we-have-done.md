@@ -33,7 +33,7 @@
 | 流式输出、思考强度与 Markdown | 已发布并验证四档实际 provider 参数；high/off 检查点和有界 max 续跑通过，组合 round2 仍 FAILED，low 流式时序 UNVERIFIED | [输出记录](topics/ai-output/evidence/acceptance.md) |
 | 项目准入 | 已移除单项目试点限制；保留 owner/READY/revision/occupancy 检查，不改变阶段二结论 | [项目准入记录](topics/ai-project-access/evidence/acceptance.md) |
 | AI 工具预算 | 已发布 180 次工具调用 / 20 次构建上限，1800s 任务期限不变；不等于应用寿命 | [预算记录](topics/ai-task-budget/evidence/acceptance.md) |
-| Cloud IDE 与 AI 展示 | master UI 已同步进 AI 分支；ThinkRail、用量圈及 2026-10-21 登录/洞察文案已按记录发布，详细回归和发布入口归前端文档 | [前端记录](../poc4/frontend/README.md) |
+| Cloud IDE 与 AI 展示 | master UI 已同步进 AI 分支；ThinkRail、用量圈及 2026-10-21 登录/洞察文案已按记录发布，详细回归和发布入口归前端文档 | [前端记录](topics/ai-ui/evidence/frontend-change-record.md) |
 
 ## 工作台与语言运行时
 
@@ -55,6 +55,8 @@
 | 多账号与账号生命周期 | 本地实现、完整后端套件（1076/0/0/2 PASS）、mock 浏览器验收与维护脚本 fixture 已记录；2026-10-30 完成 6B 正式部署（backend/frontend digest 固定）、V17+V18 迁移、旧策略 2 条收窄+回读、实际镜像 captcha PNG、依赖跨项目隔离、用户人工邮件 E1–E6、云端两账号隔离/8 项目上限/改密撤销/跨账号拒绝、公开应用匿名访问；E7 WAIVED_BY_USER（用户明确豁免）；C1 用户明确不处理、不修改 Git 历史（用户所有，未 push/merge/publish）；2026-10-31 云端补测：真实终端 PTY WS、AI 输出 SSE、自然到期、改密后后台 Run 继续、清理均 PASS；MULTI_ACCOUNT_MVP_PASS 已授予（边界见 §12.6/§12.10） | [多账号验收记录](topics/multi-account/evidence/acceptance.md) |
 
 ## 最近一次整合与清理
+
+2026-11-30，代码库整理阶段四（PR #13）以 merge commit 合入 master：按[整理设计](topics/codebase-organization/specs/2026-11-28-codebase-organization-design.md) §8.4 与[阶段四计划](topics/codebase-organization/plans/2026-11-30-codebase-organization-stage4.md)分两提交拆分前端 README（`bbd9407` 纯 `git mv` 将原 `poc4/frontend/README.md` 迁至[前端变更记录](topics/ai-ui/evidence/frontend-change-record.md)，Git 识别 100% rename；`bf94422` 改写 5 份文件内 10 条相对链接、新建精简 `poc4/frontend/README.md` 并同步更新 [docs/README.md](README.md) 导航与历史路径对照表）；全仓库离线坏链维持既有 11 条零新增，39 个受保护文件与 22 份 Playwright 配置零改动，Codex 两轮实施后独立只读复审 APPROVED。本次仅改动 Markdown 文档，依赖安装、构建、单测、Playwright/视觉测试（`ai-ui.spec.ts`）与云端/数据库操作均为 NOT_RUN（因本条随 PR #13 一并提交，未记录合入时生成的 merge commit SHA，具体以 PR #13 合入记录为准）。
 
 2026-11-29，代码库整理阶段三（PR #11，合并提交 `8854288`）以 merge commit 合入 master：按[整理设计](topics/codebase-organization/specs/2026-11-28-codebase-organization-design.md) §8.3 分两提交完成文档树合并（`c7a50a4` 纯 `git mv` 迁移 317 个文件，`1b7268e` 改写 96 份 Markdown 相对链接、合并导航至 [docs/README.md](README.md) 与 [历史归档说明](archive/README.md) 并移除 `poc4/docs/README.md`，同步更新 `AGENTS.md`、`.gitignore`、5 份现行说明及 3 处代码/清单路径）；全仓库离线坏链维持既有 11 条零新增，39 个受保护文件字节不变，Codex 独立只读复审 PASS。此前阶段一（PR #9，`27237ad`，取消跟踪 31 个误入库本地文件并补 `.editorconfig`）与阶段二（PR #10，`bf10246`，删除 `poc1/`、`poc2/` 等 52 个遗留文件，整理前基线存于 annotated tag `pre-reorg-2026-11` / `b728149`）已于 2026-11-28 合入。上述整理均不触碰云端部署、数据库或视觉测试套件（`ai-ui.spec.ts` 为 NOT_RUN）。
 
