@@ -16,7 +16,7 @@
 | 产品需求规格（PRD v4.0）与架构时序图 | [PRD v4.0](product/prd-v4.0.md)、[架构与时序图](product/prd-v4.0-diagrams.md) |
 | Project、Run、AgentTask 等术语的含义 | [领域术语](../CONTEXT.md) |
 | 修改、测试、运行环境与清理的约定 | [协作与验证指南](development-guide.md) |
-| 前端启动、回归与界面变更记录 | [Frontend README](../poc4/frontend/README.md) |
+| 前端启动、常用命令、环境文件与测试套件 | [Frontend README](../poc4/frontend/README.md) |
 | 最近一次 AI 收尾修复的发布、回滚与旧任务处理 | [AI 收尾维护手册](../poc4/deploy/ai-terminal-settlement/README.md) |
 | 早期工作台（阶段 0–6）、POC2 归档与已删除遗留代码找回 | [历史归档说明](archive/README.md) |
 
@@ -36,7 +36,7 @@
 | [`multi-account`](topics/multi-account/)（多账号与生命周期） | — | [设计](topics/multi-account/specs/2026-10-29-multi-account-design.md)、[计划](topics/multi-account/plans/2026-10-29-multi-account-implementation-plan.md) | [验收记录](topics/multi-account/evidence/acceptance.md) | [发布手册](../poc4/deploy/multi-account/README.md) |
 | [`ai-stage4`](topics/ai-stage4/)（AI 阶段四：暂停接管与继续） | — | [设计](topics/ai-stage4/specs/2026-10-27-pi-stage4-control-recovery-design.md)、[计划](topics/ai-stage4/plans/2026-10-27-pi-stage4-control-recovery-implementation-plan.md)、[交接](topics/ai-stage4/plans/2026-10-27-pi-stage4-control-recovery-agent-handoff.md) | [验收记录](topics/ai-stage4/evidence/acceptance.md) | [阶段四增量发布](../poc4/deploy/ai-terminal-settlement/README.md#阶段四增量发布准备2026-10-27) |
 | [`ai-terminal-settlement`](topics/ai-terminal-settlement/)（AI 任务收尾与故障专项） | — | [设计](topics/ai-terminal-settlement/specs/2026-10-25-ai-terminal-settlement-design.md)、[计划](topics/ai-terminal-settlement/plans/2026-10-25-ai-terminal-settlement-implementation-plan.md)、[交接](topics/ai-terminal-settlement/plans/2026-10-25-ai-terminal-settlement-agent-handoff.md) | [验收记录](topics/ai-terminal-settlement/evidence/acceptance.md)、[关键云端故障](topics/ai-terminal-settlement/evidence/cloud-faults-20261027.md)、[整合清理](topics/ai-terminal-settlement/evidence/cleanup-merge-20261026.md) | [发布手册](../poc4/deploy/ai-terminal-settlement/README.md) |
-| [`ai-ui`](topics/ai-ui/)（AI 界面、ThinkRail 与截图） | — | [计划](topics/ai-ui/plans/2026-10-20-ai-thinkrail-style-implementation-plan.md) | [附件目录](topics/ai-ui/evidence/)、[前端记录](../poc4/frontend/README.md) | [发布章节](../poc4/deploy/ai-context/README.md#53-thinkrail-界面实际前端发布2026-10-20) |
+| [`ai-ui`](topics/ai-ui/)（AI 界面、ThinkRail 与截图） | — | [计划](topics/ai-ui/plans/2026-10-20-ai-thinkrail-style-implementation-plan.md) | [附件目录](topics/ai-ui/evidence/)、[前端记录](topics/ai-ui/evidence/frontend-change-record.md) | [发布章节](../poc4/deploy/ai-context/README.md#53-thinkrail-界面实际前端发布2026-10-20) |
 | [`ai-output`](topics/ai-output/)（AI 流式输出、思考强度与 Markdown） | — | [设计](topics/ai-output/specs/2026-10-20-ai-streaming-reasoning-markdown-design.md)、[计划](topics/ai-output/plans/2026-10-20-ai-streaming-reasoning-markdown-implementation-plan.md) | [验收记录](topics/ai-output/evidence/acceptance.md) | [发布章节](../poc4/deploy/ai-context/README.md#5-streaming--reasoning--markdown-v14-release) |
 | [`ai-context`](topics/ai-context/)（AI 多轮会话与上下文压缩） | — | [设计](topics/ai-context/specs/2026-10-19-ai-conversation-context-design.md)、[计划](topics/ai-context/plans/2026-10-19-ai-conversation-context-implementation-plan.md)、[工具结果展示修复](topics/ai-context/plans/2026-10-19-ai-tool-result-display-fix.md) | [验收记录](topics/ai-context/evidence/acceptance.md) | [发布手册](../poc4/deploy/ai-context/README.md) |
 | [`ai-stage3`](topics/ai-stage3/)（AI 阶段三：实际 CRUD 使命确认） | — | — | [用户确认](topics/ai-stage3/evidence/acceptance.md) | — |
@@ -48,7 +48,7 @@
 | [`java-runtime`](topics/java-runtime/)（Java 运行时与 Maven 缓存） | — | [设计](topics/java-runtime/specs/2026-09-21-java-project-runtime-design.md)、[模块审查](topics/java-runtime/specs/2026-09-21-java-runtime-module-review.md)、[计划](topics/java-runtime/plans/2026-09-21-java-project-runtime-implementation-plan.md)、[Maven 缓存计划](topics/java-runtime/plans/2026-09-22-java-maven-cache-implementation-plan.md) | [验收记录](topics/java-runtime/evidence/acceptance.md) | [6B 部署手册 §10](../poc4/deploy/6b/README.md) |
 | [`stage-6b`](topics/stage-6b/)（6B 单用户云工作台与基础设施） | [基础设施说明](topics/stage-6b/infrastructure.md) | [计划](topics/stage-6b/plans/2026-09-18-stage6b-cloud-workbench-implementation-plan.md) | [验收记录](topics/stage-6b/evidence/acceptance.md) | [6B 部署手册](../poc4/deploy/6b/README.md) |
 | [`stage-6a`](topics/stage-6a/)（6A 真实后端/Kubernetes MVP） | [阶段演进记录](topics/stage-6a/evolution-timeline.md) | [清理设计](topics/stage-6a/specs/2026-09-10-stage6-reliable-project-cleanup-design.md)、[清理计划](topics/stage-6a/plans/2026-09-10-stage6-reliable-project-cleanup-implementation-plan.md)、[MVP 闭环设计](topics/stage-6a/specs/2026-09-15-poc4-mvp-loop-design.md)、[MVP 闭环计划](topics/stage-6a/plans/2026-09-15-poc4-mvp-core-loop-implementation-plan.md) | [6A 当前事实](topics/stage-6a/evidence/current-facts.md)、[阶段 6 原始证据归档](archive/early-workbench/evidence/stage-6/) | — |
-| [`codebase-organization`](topics/codebase-organization/)（代码库整理） | — | [设计](topics/codebase-organization/specs/2026-11-28-codebase-organization-design.md)、[阶段一/二计划](topics/codebase-organization/plans/2026-11-28-codebase-organization.md)、[阶段三计划](topics/codebase-organization/plans/2026-11-29-codebase-organization-stage3.md) | — | — |
+| [`codebase-organization`](topics/codebase-organization/)（代码库整理） | — | [设计](topics/codebase-organization/specs/2026-11-28-codebase-organization-design.md)、[阶段一/二计划](topics/codebase-organization/plans/2026-11-28-codebase-organization.md)、[阶段三计划](topics/codebase-organization/plans/2026-11-29-codebase-organization-stage3.md)、[阶段四计划](topics/codebase-organization/plans/2026-11-30-codebase-organization-stage4.md) | — | — |
 
 各专题记录中的 PASS、FAILED、SKIPPED、WAIVED_BY_USER、NOT_RUN 和 NOT_REVERIFIED 保留原有范围。附件的日期、镜像、Task/Run 身份与验收时点一起解读，不能把历史结果视为当前部署实测。后续 AI 发布是基础环境之上的增量；具体镜像、迁移和回滚读该次发布手册，不能只重放旧的 6B 部署步骤。
 
@@ -94,3 +94,4 @@
 | `docs/old_docs/poc4/...`（及更早的 `poc4/docs/plans/...`、`poc4/docs/evidence/stage-0..6/...`） | `docs/archive/early-workbench/...` |
 | `.superpowers/sdd/...`（已入库的 3 份报告） | `docs/archive/sdd-reports/...` |
 | `poc1/`、`poc2/`、`frontend/`（早期顶层静态稿）、`open_design/`、`xmind/` | 已在阶段二删除，见 tag `pre-reorg-2026-11` 及 [`docs/archive/README.md`](archive/README.md) |
+| `poc4/frontend/README.md`（阶段四之前的历史记录正文） | [`docs/topics/ai-ui/evidence/frontend-change-record.md`](topics/ai-ui/evidence/frontend-change-record.md)（原路径现为精简模块 README） |

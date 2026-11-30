@@ -33,7 +33,7 @@
 | 流式输出、思考强度与 Markdown | 已发布并验证四档实际 provider 参数；high/off 检查点和有界 max 续跑通过，组合 round2 仍 FAILED，low 流式时序 UNVERIFIED | [输出记录](topics/ai-output/evidence/acceptance.md) |
 | 项目准入 | 已移除单项目试点限制；保留 owner/READY/revision/occupancy 检查，不改变阶段二结论 | [项目准入记录](topics/ai-project-access/evidence/acceptance.md) |
 | AI 工具预算 | 已发布 180 次工具调用 / 20 次构建上限，1800s 任务期限不变；不等于应用寿命 | [预算记录](topics/ai-task-budget/evidence/acceptance.md) |
-| Cloud IDE 与 AI 展示 | master UI 已同步进 AI 分支；ThinkRail、用量圈及 2026-10-21 登录/洞察文案已按记录发布，详细回归和发布入口归前端文档 | [前端记录](../poc4/frontend/README.md) |
+| Cloud IDE 与 AI 展示 | master UI 已同步进 AI 分支；ThinkRail、用量圈及 2026-10-21 登录/洞察文案已按记录发布，详细回归和发布入口归前端文档 | [前端记录](topics/ai-ui/evidence/frontend-change-record.md) |
 
 ## 工作台与语言运行时
 

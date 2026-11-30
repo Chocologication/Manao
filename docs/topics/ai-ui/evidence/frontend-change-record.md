@@ -2,7 +2,7 @@
 
 ## Pi 阶段四接管验证（2026-10-27）
 
-`Pause & take over` 先持久化关闭意图，权威核对完成并重读文件/Run事实后才交还编辑权；`Continue task` 在同conversation创建新Task，使用新预算和当前已保存revision。dirty内容保留，Task/Run权威未知闭锁，原End task继续可用。下文旧阶段说明保留历史范围，本地结果和随后已授权发布的真实云端结果见[阶段四验收](../../docs/topics/ai-stage4/evidence/acceptance.md)第7节：PI_STAGE4_CONTROL_RECOVERY_PASS；默认空Continue提示词云端路径仍未单独验证。
+`Pause & take over` 先持久化关闭意图，权威核对完成并重读文件/Run事实后才交还编辑权；`Continue task` 在同conversation创建新Task，使用新预算和当前已保存revision。dirty内容保留，Task/Run权威未知闭锁，原End task继续可用。下文旧阶段说明保留历史范围，本地结果和随后已授权发布的真实云端结果见[阶段四验收](../../ai-stage4/evidence/acceptance.md)第7节：PI_STAGE4_CONTROL_RECOVERY_PASS；默认空Continue提示词云端路径仍未单独验证。
 
 ```powershell
 pnpm test:e2e:ai-stage4
@@ -36,7 +36,7 @@ pnpm test:e2e:ai-terminal-settlement
 
 `pnpm test:e2e*` 会先执行 `pnpm build:mock` 并覆盖 `dist/`。扫描生产排除项之前必须再跑一次 `pnpm build`。
 
-文档与验收入口见[POC4 文档导航](../../docs/README.md)。早期阶段0–6设计、计划和既有证据已归档至[历史资料](../../docs/archive/early-workbench/)；`spike.spec.ts`、`stage1.spec.ts` 至 `stage5.spec.ts` 的新截图使用 `testInfo.outputPath(...)`，写入每次测试独立的 `test-results/` 子目录，不覆盖历史验收附件。
+文档与验收入口见[POC4 文档导航](../../../README.md)。早期阶段0–6设计、计划和既有证据已归档至[历史资料](../../../archive/early-workbench/)；`spike.spec.ts`、`stage1.spec.ts` 至 `stage5.spec.ts` 的新截图使用 `testInfo.outputPath(...)`，写入每次测试独立的 `test-results/` 子目录，不覆盖历史验收附件。
 
 ## 合成 mock 凭据
 
@@ -172,9 +172,9 @@ git diff --check
 
 浏览器覆盖 1440×900 三主题、1024×768、1023×768 和 390×844：原生 slider 的 Home/ArrowRight/End、四档数值与中文值、刻度点击和鼠标拖动、胶囊端点边界、Escape/外侧关闭及焦点返回；AI 隐藏关闭弹层、草稿/选中会话保留；抽屉 Tab/Shift+Tab/Escape、单消息纵向滚动祖先、上翻保持、composer 保持可见及手动增高；代码/表格局部横向滚动；会话分页/空会话新建不 POST task；已有 View run 回到原 Run 与洞察；上下文环、压缩入口、思考、Markdown 和工具结果可见。禁用/准入未知、任务收尾/压缩语义由已有定向单测覆盖。
 
-最终代表截图保留在 [AI UI screenshots](../../docs/topics/ai-ui/evidence/screenshots/)：`lab-1440x900.png`、`graphite-1440x900.png`、`light-1440x900.png`、`lab-1024x768.png`、`lab-1023-history.png`、`lab-1023-slider-input.png`、`lab-390-history.png`、`lab-390-slider-input.png`。Controller 已人工核对宽屏三主题和 390 抽屉/滑块图：用户气泡、助手阅读正文、思考、输入框和历史栏可辨，未见明显裁切或页面横向溢出。
+最终代表截图保留在 [AI UI screenshots](screenshots/)：`lab-1440x900.png`、`graphite-1440x900.png`、`light-1440x900.png`、`lab-1024x768.png`、`lab-1023-history.png`、`lab-1023-slider-input.png`、`lab-390-history.png`、`lab-390-slider-input.png`。Controller 已人工核对宽屏三主题和 390 抽屉/滑块图：用户气泡、助手阅读正文、思考、输入框和历史栏可辨，未见明显裁切或页面横向溢出。
 
-首轮浏览器 8 passed / 2 failed：向上弹层覆盖 textarea 中心导致外侧点击目标不成立；全局 Run ID `.first()` 命中隐藏 AI 页的代码节点。修正测试为实际外侧 heading 和 Run tabpanel scope 后第二轮 10/10，最终顺序复跑仍 10/10；未改产品代码掩盖失败。必要错误上下文保留在 [diagnostics](../../docs/topics/ai-ui/evidence/diagnostics/)。现有大 chunk、NO_COLOR/FORCE_COLOR 和 jsdom HTMLMediaElement play/pause 提示仍保留。
+首轮浏览器 8 passed / 2 failed：向上弹层覆盖 textarea 中心导致外侧点击目标不成立；全局 Run ID `.first()` 命中隐藏 AI 页的代码节点。修正测试为实际外侧 heading 和 Run tabpanel scope 后第二轮 10/10，最终顺序复跑仍 10/10；未改产品代码掩盖失败。必要错误上下文保留在 [diagnostics](diagnostics/)。现有大 chunk、NO_COLOR/FORCE_COLOR 和 jsdom HTMLMediaElement play/pause 提示仍保留。
 
 本地 fixture 不证明真实 DeepSeek、流式时序、云端发布或工程阶段验收。两个会话不足触发长会话列表滚动，浏览器未覆盖该极端场景；没有模拟活跃任务或压缩执行来声称成功。阶段三仍为用户确认使命完成；阶段二 `PAUSED / NOT_GRANTED`，阶段四未开始。本轮没有真实模型请求、镜像发布、集群/数据库操作或 Git push/merge。
 
@@ -184,7 +184,7 @@ git diff --check
 
 公网 `http://1.12.245.235:30080/` 与新 JS/CSS 均 HTTP200。真实登录后读取原 READY 项目的 10 个既有会话，选中会话 head26/history12、上下文 2,633/1,048,576（0.251102%）；四档滑块只作本地切换，侧栏显隐保留选择，切到 File 恢复 Run Insights，回到 AI 恢复会话侧栏，打开一个既有工具结果。page errors/API5xx/意外 mutation 均0，无 mock SW 或横向溢出。浏览器除登录外阻止非 GET，请求未提交任务、压缩或模型调用；未保留原始用户内容、凭据、截图或 trace。
 
-本次同时发布 `94c8047` 已合入、相对于此前线上 `1f41cf5` 的 Cloud IDE 视觉变化（登录、项目、主题、工作台、日志 UI）及 AI 样式；未改 API/合同、backend/worker、数据库或用户项目资源；仅更新 frontend Deployment。详细 digest、前后 Pod 身份、可复制回滚命令与证据在[发布指南 §5.3](../deploy/ai-context/README.md#53-thinkrail-界面实际前端发布2026-10-20)。这次只读回放不建立新的模型/工程阶段 PASS；阶段二仍 `PAUSED / NOT_GRANTED`，阶段三使命已由用户确认完成，阶段四未开始；未 Git push/merge 或资源清理。
+本次同时发布 `94c8047` 已合入、相对于此前线上 `1f41cf5` 的 Cloud IDE 视觉变化（登录、项目、主题、工作台、日志 UI）及 AI 样式；未改 API/合同、backend/worker、数据库或用户项目资源；仅更新 frontend Deployment。详细 digest、前后 Pod 身份、可复制回滚命令与证据在[发布指南 §5.3](../../../../poc4/deploy/ai-context/README.md#53-thinkrail-界面实际前端发布2026-10-20)。这次只读回放不建立新的模型/工程阶段 PASS；阶段二仍 `PAUSED / NOT_GRANTED`，阶段三使命已由用户确认完成，阶段四未开始；未 Git push/merge 或资源清理。
 
 ### AI 界面文案与洞察收敛（2026-10-21）
 
