@@ -1,4 +1,4 @@
-# AI 第一阶段部署资产（poc4/deploy/ai-stage1）——仅发布准备
+# AI 第一阶段部署资产（deploy/ai-stage1）——仅发布准备
 
 本目录存放 AI 第一阶段验收（pi-stage1 计划 Task 6）的已审阅发布准备：待构建镜像、V11 迁移、开发构建网络策略与回滚路径。**这里的每个执行步骤都等待用户明确授权。** 本轮没有任何内容应用到 `manao-stage6b`、其数据库或任何共享集群；本文件不修改任何现有 6B 资源或私有配置。
 
@@ -11,7 +11,7 @@
 | `development-network-policy.yaml` | 开发构建 Pod 的 manifest 层出口隔离（仅 DNS + 公网 HTTP/HTTPS）。真实 CNI enforcement 在本轮获得集群授权前为 NOT_RUN |
 
 状态（2026-10-14）：源码 Tasks 1–5 已实现并本地验证；harness、fixture 与发布准备已编写并通过静态检查。真实模型闭环、集群 rollout、CNI enforcement 实测与浏览器 E2E 为 NOT_RUN——确切缺失条件见
-[docs/topics/ai-stage1/evidence/acceptance.md](../../../docs/topics/ai-stage1/evidence/acceptance.md)。`PI_STAGE1_CODE_TEST_LOOP_PASS` 为 NOT_GRANTED。
+[docs/topics/ai-stage1/evidence/acceptance.md](../../docs/topics/ai-stage1/evidence/acceptance.md)。`PI_STAGE1_CODE_TEST_LOOP_PASS` 为 NOT_GRANTED。
 
 ## 1. 前置条件（每项都必须在本轮开始前真实存在）
 
@@ -31,30 +31,30 @@
 
 ```bash
 # 2.1 Backend (contains the V11 Flyway migration; applied at startup, section 3)
-mvn -q -f poc4/backend/pom.xml -DskipTests package
-docker build -t chocologic/manao_images_repository:ai-stage1-backend-<yyyymmdd> poc4/backend
+mvn -q -f backend/pom.xml -DskipTests package
+docker build -t chocologic/manao_images_repository:ai-stage1-backend-<yyyymmdd> backend
 docker push chocologic/manao_images_repository:ai-stage1-backend-<yyyymmdd>
 docker inspect --format '{{index .RepoDigests 0}}' chocologic/manao_images_repository:ai-stage1-backend-<yyyymmdd>
 
 # 2.2 Frontend — MUST be built with the AI panel switch on (build-arg added in
-#     poc4/frontend/Dockerfile; the accepted default stays false for other rounds)
+#     frontend/Dockerfile; the accepted default stays false for other rounds)
 docker build --build-arg VITE_ENABLE_AI=true \
-  -t chocologic/manao_images_repository:ai-stage1-frontend-<yyyymmdd> poc4/frontend
+  -t chocologic/manao_images_repository:ai-stage1-frontend-<yyyymmdd> frontend
 docker push chocologic/manao_images_repository:ai-stage1-frontend-<yyyymmdd>
 docker inspect --format '{{index .RepoDigests 0}}' chocologic/manao_images_repository:ai-stage1-frontend-<yyyymmdd>
 
 # 2.3 Pi worker (model key arrives only through the runtime environment, never the image)
-docker build -t chocologic/manao_images_repository:ai-stage1-pi-worker-<yyyymmdd> poc4/pi-worker
+docker build -t chocologic/manao_images_repository:ai-stage1-pi-worker-<yyyymmdd> pi-worker
 docker push chocologic/manao_images_repository:ai-stage1-pi-worker-<yyyymmdd>
 docker inspect --format '{{index .RepoDigests 0}}' chocologic/manao_images_repository:ai-stage1-pi-worker-<yyyymmdd>
 
 # 2.4 Maven runner (adds the root-owned manao-dev-build launcher; unchanged since Task 3)
-mvn -q -f poc4/backend/pom.xml -DskipTests test-compile \
+mvn -q -f backend/pom.xml -DskipTests test-compile \
   org.codehaus.mojo:exec-maven-plugin:3.5.0:java \
   -Dexec.mainClass=com.manao.poc4.workspace.MavenSeedTemplateExporter -Dexec.classpathScope=test \
   "-Dmanao.seed.output=<abs path>/maven-seed-templates"
 docker build --build-context "seed-templates=<abs path>/maven-seed-templates" \
-  -t chocologic/manao_images_repository:ai-stage1-runner-<yyyymmdd> poc4/maven-runner
+  -t chocologic/manao_images_repository:ai-stage1-runner-<yyyymmdd> maven-runner
 docker push chocologic/manao_images_repository:ai-stage1-runner-<yyyymmdd>
 docker inspect --format '{{index .RepoDigests 0}}' chocologic/manao_images_repository:ai-stage1-runner-<yyyymmdd>
 ```
@@ -111,14 +111,14 @@ backend 侧（`manao.poc4.ai.*` / env）：`MANAO_AI_ENABLED=true`、`MANAO_AI_P
 
 ```bash
 # 1. Bootstrap the dedicated project against the running acceptance backend
-node poc4/frontend/scripts/ai-stage1-bootstrap.mjs
+node frontend/scripts/ai-stage1-bootstrap.mjs
 #    (records projectId + initial revision + fixture sha256 in its JSON summary)
 
 # 2. (Re)start the acceptance backend with MANAO_AI_ENABLED=true and
 #    MANAO_AI_PROJECT_ID=<recorded id>; start the worker with REAL provider values.
 
 # 3. Run the browser acceptance
-cd poc4/frontend
+cd frontend
 MANAO_AI_ACCEPTANCE_BASE_URL=<entry url> \
 MANAO_AI_ACCEPTANCE_USERNAME=<acc user> \
 MANAO_AI_ACCEPTANCE_PASSWORD=<acc password> \

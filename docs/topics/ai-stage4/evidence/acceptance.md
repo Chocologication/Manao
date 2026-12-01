@@ -75,7 +75,7 @@ git diff --check
 
 ## 6. 发布准备
 
-增量发布顺序与回退见[维护手册](../../../../poc4/deploy/ai-terminal-settlement/README.md#阶段四增量发布准备2026-10-27)。本阶段无新迁移；兼容backend先于frontend；Worker源码未变，无本阶段Worker镜像发布需求。部署前仍须重核单Worker `replicas: 1 / strategy: Recreate`、旧close/receipt/claim及原Run约束。三条云端目标仅在后续授权后执行。
+增量发布顺序与回退见[维护手册](../../../../deploy/ai-terminal-settlement/README.md#阶段四增量发布准备2026-10-27)。本阶段无新迁移；兼容backend先于frontend；Worker源码未变，无本阶段Worker镜像发布需求。部署前仍须重核单Worker `replicas: 1 / strategy: Recreate`、旧close/receipt/claim及原Run约束。三条云端目标仅在后续授权后执行。
 
 
 ## 7. 2026-10-27 实际云端发布与阶段四验证

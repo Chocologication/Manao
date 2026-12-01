@@ -2,7 +2,7 @@
 # Real-container lifecycle tests for the single-run web supervisor (Task 5).
 #
 # Usage (needs a Docker CLI talking to a Linux-container daemon):
-#   bash poc4/maven-runner/tests/runtime-lifecycle.sh <runtime-test-image> [prefix]
+#   bash maven-runner/tests/runtime-lifecycle.sh <runtime-test-image> [prefix]
 #
 # Every container and volume is created under a per-invocation prefix and removed by
 # exact name on exit; volume names additionally embed the host pid, so a reused PREFIX

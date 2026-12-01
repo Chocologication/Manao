@@ -1,4 +1,4 @@
-# poc4/python-runner
+# python-runner
 
 Python runner image of the Manao Python runtime (python runtime plan, task 4): fixed
 Python 3.13 + uv + the JRE the shared single-run web supervisor needs, no Maven, plus the
@@ -6,7 +6,7 @@ read-only uv cache seed built from the real workspace templates. The root-owned 
 launcher `/usr/local/bin/manao-python` initializes the private per-project cache and execs
 the only two modes (`console|web`); `/usr/local/bin/manao-run-supervisor` is the same
 shared supervisor binary the Maven runner uses, compiled from the one true source in
-`poc4/maven-runner/runtime/src` (never vendored here).
+`maven-runner/runtime/src` (never vendored here).
 
 ## Toolchain and seed identity (resolved by real pulls, task 4 step 2/5)
 
@@ -63,7 +63,7 @@ Release requirement (task 10): the production image is built from the release
 checkout, pushed per the deployment README section 11.1, and delivered
 digest-pinned as `MANAO_PYTHON_RUNNER_IMAGE` via Secret `manao-backend-images`
 — the local image ids above are recording evidence only. The workspace-agent
-image (`poc4/workspace-agent`) pins the same `python:3.13.15-slim` and
+image (`workspace-agent`) pins the same `python:3.13.15-slim` and
 `uv 0.11.6` digests, so the agent-side dependency resolver and the runner
 verify identical Python/uv versions.
 
@@ -83,15 +83,15 @@ docker run --rm --network none --entrypoint /bin/sh <image> -c 'tr -d "[:space:]
 
 Build from the repository root with the named context carrying the exported templates
 (`PythonSeedTemplateExporter` via the backend module; the exporter only ever writes to
-`poc4/backend/target/python-seed-templates`):
+`backend/target/python-seed-templates`):
 
 ```bash
-mvn -q -f poc4/backend/pom.xml -DskipTests test-compile \
+mvn -q -f backend/pom.xml -DskipTests test-compile \
   org.codehaus.mojo:exec-maven-plugin:3.5.0:java \
   '-Dexec.mainClass=com.manao.poc4.workspace.PythonSeedTemplateExporter' \
-  '-Dexec.classpathScope=test' "-Dmanao.seed.output=<repo>/poc4/backend/target/python-seed-templates"
-docker build -f poc4/python-runner/Dockerfile \
-  --build-context "seed-templates=<repo>/poc4/backend/target/python-seed-templates" \
+  '-Dexec.classpathScope=test' "-Dmanao.seed.output=<repo>/backend/target/python-seed-templates"
+docker build -f python-runner/Dockerfile \
+  --build-context "seed-templates=<repo>/backend/target/python-seed-templates" \
   --target runtime-test -t manao-python-runtime-test .
 ```
 
@@ -105,9 +105,9 @@ writable per-container `/tmp` volume mirroring the Job's writable `emptyDir`; ev
 container/volume removed by exact name on exit):
 
 ```bash
-bash poc4/python-runner/tests/runtime-lifecycle.sh manao-python-runtime-test
-bash poc4/python-runner/tests/python-cache.sh manao-python-runtime-test
-bash poc4/python-runner/tests/development-build.sh manao-python-runtime-test
+bash python-runner/tests/runtime-lifecycle.sh manao-python-runtime-test
+bash python-runner/tests/python-cache.sh manao-python-runtime-test
+bash python-runner/tests/development-build.sh manao-python-runtime-test
 ```
 
 `runtime-lifecycle.sh` covers the real uv/Python launch chain only (launcher mode
@@ -115,7 +115,7 @@ discipline, console TASK exit 0/1, Chinese UTF-8 logs, FastAPI readiness + busin
 traffic + TERM stop, install blocking past the startup deadline, short expiry, forced
 reaping of a TERM-ignoring derived Python child, low port 80). The shared supervisor
 claim/receipt/deadline state machine is not re-tested here —
-`poc4/maven-runner/tests/runtime-lifecycle.sh` keeps that matrix.
+`maven-runner/tests/runtime-lifecycle.sh` keeps that matrix.
 `python-cache.sh` covers the seed/cache contract (seed content, cold cache offline
 startup, warm reuse without rewrites, download/reuse/remove via manifests pre-generated
 by real `uv add/remove`, stale-lock fail-closed, server-controlled extras booleans,
@@ -125,8 +125,8 @@ cache-directory-only loss, interrupted seed without marker).
 All three suites share their hardened Docker harness — pid-embedded unique names,
 register-only-after-creation, semantic volume-name classification, daemon-clock
 staleness proof, persistent fail-fast registry, exact-name cleanup — in
-`poc4/python-runner/tests/lib.sh`, the pattern accepted for Task 3's
-`poc4/maven-runner/tests/runtime-lifecycle.sh`.
+`python-runner/tests/lib.sh`, the pattern accepted for Task 3's
+`maven-runner/tests/runtime-lifecycle.sh`.
 
 ## Runtime contracts (design sections 6 and 7)
 

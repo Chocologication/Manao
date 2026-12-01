@@ -1,4 +1,4 @@
-# 依赖 NetworkPolicy 收窄与旧策略迁移（poc4/deploy/multi-account）
+# 依赖 NetworkPolicy 收窄与旧策略迁移（deploy/multi-account）
 
 本目录只做一件事：把共享 namespace 中历史遗留的依赖 NetworkPolicy（MySQL/Redis）
 从“组件选择器”收窄为“本项目 + 组件选择器”，并给出一份可审阅、可预演、可回读的
@@ -48,14 +48,14 @@ NOT_RUN，等待用户单独授权与人工执行。**
 
 ```powershell
 # 1) 只读预览（默认）：不写集群、不写磁盘（也不创建任何临时文件）
-pwsh -NoProfile -File poc4/deploy/multi-account/repair-dependency-policy.ps1 `
+pwsh -NoProfile -File deploy/multi-account/repair-dependency-policy.ps1 `
   -Context <kube-context> `
   -Namespace <namespace> `
   -ProjectsFile <reviewed-projects.json> `
   -OutputDirectory <evidence-dir>
 
 # 2) 人工审阅预览输出后，才允许 Apply
-pwsh -NoProfile -File poc4/deploy/multi-account/repair-dependency-policy.ps1 `
+pwsh -NoProfile -File deploy/multi-account/repair-dependency-policy.ps1 `
   -Context <kube-context> `
   -Namespace <namespace> `
   -ProjectsFile <reviewed-projects.json> `
@@ -162,7 +162,7 @@ Apply 产物布局：`<OutputDirectory>/backup/<policy>.json`（修改前 Networ
 ## 8. 测试（不连接集群）
 
 ```powershell
-pwsh -NoProfile -File poc4/deploy/multi-account/repair-dependency-policy.test.ps1
+pwsh -NoProfile -File deploy/multi-account/repair-dependency-policy.test.ps1
 ```
 
 测试用本地生成的 `mock-kubectl.cmd` 读取 JSON fixture 并记录每次调用，完全不接触
@@ -182,7 +182,7 @@ apply report 的最终状态与 before/after 值。
 
 退出码 `0` 表示全部 fixture 场景通过，非 0 表示失败。脚本兼容 Windows PowerShell 5.1
 与 PowerShell 7；当前机器若没有 `pwsh`，可用
-`powershell -NoProfile -File poc4/deploy/multi-account/repair-dependency-policy.test.ps1`
+`powershell -NoProfile -File deploy/multi-account/repair-dependency-policy.test.ps1`
 运行同一套测试。
 
 测试 seam：`MANAO_REPAIR_KUBECTL` 可指向 kubectl 替身，仅用于 fixture 测试；
@@ -218,7 +218,7 @@ backend 仍在运行，它可能为新建/重启的项目重新创建旧的宽 t
   生成一次并持久化到运行时 Secret。
 - 正式部署（2026-10-30 起）已开放注册与邮件找回；前端镜像必须用
   `--build-arg VITE_ENABLE_AI=true` 构建，否则工作台 AI 入口会被编译掉（见 6B README §8）。
-- 6B 清单侧的引用见 `poc4/deploy/6b/backend.yaml`：`MANAO_AUTH_CHALLENGE_SECRET` 与
+- 6B 清单侧的引用见 `deploy/6b/backend.yaml`：`MANAO_AUTH_CHALLENGE_SECRET` 与
   `MANAO_MAIL_PASSWORD` 通过 Secret `manao-backend-auth` 注入（key 分别为
   `AUTH_CHALLENGE_SECRET` / `MAIL_PASSWORD`），非秘密 SMTP 参数以普通 env 值写入，
   由部署者确认后再 Apply。
@@ -230,7 +230,7 @@ backend 仍在运行，它可能为新建/重启的项目重新创建旧的宽 t
 
 **机制（为什么不是 JDBC/Python）**：先调查了仓库现状——后端使用 JDBC（
 `JdbcStoreTestSupport` 等，仅 Java 测试内使用），前端运维脚本（
-`poc4/frontend/scripts/ai-stage*-verify-ledger.mjs`）已有成熟的小型 mysql CLI 传输约定
+`frontend/scripts/ai-stage*-verify-ledger.mjs`）已有成熟的小型 mysql CLI 传输约定
 （仅 env 密码、显式 host/port/db/user、不打印原 stderr）。本脚本沿用该现有约定作为
 PowerShell 侧依赖最少的通道，并在其上收紧：密码经子进程环境变量 `MYSQL_PWD` 传递
 （不接受/不打印命令行密码）；SQL 经 stdin 传入（不拼 shell 命令行）；所有数据访问使用
@@ -244,7 +244,7 @@ mysql client 使用 `--no-defaults` 避免本机 option file 改变目标。
 $env:MANAO_DB_URL='jdbc:mysql://127.0.0.1:3306/manao_poc4'
 $env:MANAO_DB_USERNAME='manao'
 $env:MANAO_DB_PASSWORD=''   # 仅从环境读取；不接受密码参数、不会打印
-powershell -NoProfile -File poc4/deploy/multi-account/bind-legacy-email.ps1 -UserId '<account-id>' -ExpectedUsername '<exact-username>' -Email '<owner@example.com>'
+powershell -NoProfile -File deploy/multi-account/bind-legacy-email.ps1 -UserId '<account-id>' -ExpectedUsername '<exact-username>' -Email '<owner@example.com>'
 ```
 
 - 预览打印精确的 `[WOULD_BIND] ... email=<normalized> emailVerifiedAt=<planned>`，不写任何行；
@@ -267,7 +267,7 @@ powershell -NoProfile -File poc4/deploy/multi-account/bind-legacy-email.ps1 -Use
 $env:MANAO_DB_URL='jdbc:mysql://127.0.0.1:3306/manao_poc4_test'
 $env:MANAO_DB_USERNAME='manao'
 $env:MANAO_DB_PASSWORD=''
-powershell -NoProfile -File poc4/deploy/multi-account/bind-legacy-email.ps1 -SelfTest
+powershell -NoProfile -File deploy/multi-account/bind-legacy-email.ps1 -SelfTest
 ```
 
 自测生成唯一名 `manao_stage6_t8_<32 hex>` schema，用真实子进程入口覆盖：预览只读、

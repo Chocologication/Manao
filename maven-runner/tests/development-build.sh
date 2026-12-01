@@ -2,7 +2,7 @@
 # Development-build verification for the stage-one isolated Maven build (design section 5).
 #
 # Usage (needs a Docker CLI talking to a Linux-container daemon):
-#   bash poc4/maven-runner/tests/development-build.sh <image> <exported-templates-dir>
+#   bash maven-runner/tests/development-build.sh <image> <exported-templates-dir>
 #
 # Every development-build security claim is exercised against REAL containers with the real
 # cluster identity (UID/GID 10001), a read-only root filesystem and a writable tmp volume

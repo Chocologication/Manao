@@ -238,7 +238,7 @@ public final class DependencyFaultGateSelfTest {
                 "--control", control.toString(), "--max-hold-seconds", Integer.toString(hold), "--wait-seconds", "15"));
             if (operation != null) { arguments.add("--operation"); arguments.add(operation); }
             if (trace) {
-                int traceLine = markerLine(Path.of("poc4/deploy/ai-python-environment/operators/DependencyFaultGateSelfTest.java"), "// JDWP_TRACE");
+                int traceLine = markerLine(Path.of("deploy/ai-python-environment/operators/DependencyFaultGateSelfTest.java"), "// JDWP_TRACE");
                 arguments.addAll(List.of("--trace-at", "DependencyFaultGateSelfTest:" + traceLine,
                     "--trace-at", "DependencyFaultGateSelfTest:" + line, "--trace-after-seconds", "2"));
             }

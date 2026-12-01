@@ -12,11 +12,11 @@
 $gateBuild = Join-Path $env:TEMP 'manao-dependency-gate-build'
 New-Item -ItemType Directory -Force -Path $gateBuild | Out-Null
 javac --add-modules jdk.jdi -g -Xlint:all -Werror -d $gateBuild `
-  poc4/deploy/ai-python-environment/operators/DependencyFaultGate.java `
-  poc4/deploy/ai-python-environment/operators/DependencyFaultGateSelfTest.java
+  deploy/ai-python-environment/operators/DependencyFaultGate.java `
+  deploy/ai-python-environment/operators/DependencyFaultGateSelfTest.java
 if ($LASTEXITCODE -ne 0) { throw 'Compilation failed' }
 java --add-modules jdk.jdi -cp $gateBuild DependencyFaultGateSelfTest `
-  poc4/deploy/ai-python-environment/operators/DependencyFaultGateSelfTest.java
+  deploy/ai-python-environment/operators/DependencyFaultGateSelfTest.java
 if ($LASTEXITCODE -ne 0) { throw 'Self-test failed' }
 ```
 

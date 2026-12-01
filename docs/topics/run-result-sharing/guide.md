@@ -19,12 +19,12 @@
 由 operator 预先准备当前源码的真实站点、专属账号、隔离数据库和可用的 Kubernetes 运行环境。在同一私密进程中注入 `MANAO_BASE_URL`、`MANAO_RUN_SHARE_USERNAME`、`MANAO_RUN_SHARE_PASSWORD`；站点必须是无 userinfo/query/fragment 的 HTTP(S) origin。配置缺失直接失败，不会自动启动服务或回退到 mock。需要独立集群残留核对时，显式提供 `KUBECONFIG` 和 `MANAO_K8S_NAMESPACE`。
 
 ```powershell
-pnpm --dir poc4/frontend exec playwright test --config playwright.run-sharing.config.ts
+pnpm --dir frontend exec playwright test --config playwright.run-sharing.config.ts
 ```
 
 此配置只执行本功能的一条真实服务测试，单 Chromium、单 worker、零自动重试。测试创建一个 Java 控制台项目并运行一次，由 UI 生成分享、匿名读取、精确删除源项目并确认 404、匿名刷新逐字比较、从“我的分享”撤销，再确认匿名 410。不会执行 AI、安装应用依赖、分配应用公网端口或更改既有 Stage 6 gate。
 
-本地 `poc4/frontend/test-results/run-sharing/` 下的 invocation 账本仅记录 owner/project/run/share ID、项目 creationKey、分享 requestId、到期时间、日志摘要和清理状态。不保存密码、access token、分享 token、完整分享 URL、trace、截图或视频。清理只消费本次账本里的精确资源；项目 API 404、集群残留和数据库关联行的核对分别记录，不能互相替代。
+本地 `frontend/test-results/run-sharing/` 下的 invocation 账本仅记录 owner/project/run/share ID、项目 creationKey、分享 requestId、到期时间、日志摘要和清理状态。不保存密码、access token、分享 token、完整分享 URL、trace、截图或视频。清理只消费本次账本里的精确资源；项目 API 404、集群残留和数据库关联行的核对分别记录，不能互相替代。
 
 测试会在失败后、源数据清理前保存实际 Run 的状态/退出码/终止原因、安全断言标量及默认测试运行日志诊断；原始运行诊断仅位于 ignored 测试目录，交付收据只保留摘要/字节数。登录状态仅存内存，runner通过重新登录与SPA链接导航；匿名接收页保持独立context，允许直接打开与刷新。
 

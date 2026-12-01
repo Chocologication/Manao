@@ -1,4 +1,4 @@
-# poc4/maven-runner/Dockerfile
+# maven-runner/Dockerfile
 # Immutable Maven runner image: JDK 17 + Maven 3.9 + Bash + the fixed root-owned wrappers.
 # For web runs the container PID 1 is the small single-run supervisor (JDK standard
 # library only, compiled from runtime/src into /opt/manao-runner/classes):

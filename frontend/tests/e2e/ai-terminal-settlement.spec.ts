@@ -26,7 +26,7 @@ test.afterEach(async({request})=>{
   await expect.poll(async()=>(await stats(request)).activeTaskId,{timeout:15_000}).toBeNull();
 });
 test.afterAll(async()=>{
-  const dir=resolve(process.env.MANAO_AI_LOCAL_EVIDENCE_DIR ?? resolve(import.meta.dirname,'../../../../.superpowers/sdd/2026-10-25-ai-terminal-settlement-implementation-plan'));
+  const dir=resolve(process.env.MANAO_AI_LOCAL_EVIDENCE_DIR ?? resolve(import.meta.dirname,'../../../.superpowers/sdd/2026-10-25-ai-terminal-settlement-implementation-plan'));
   for(const name of ['http-backend','http-backend-rebuilt','scripted-worker','scripted-worker-rebuilt']){
     const path=resolve(dir,`task-8-${name}.log`);if(!existsSync(path))continue;const text=readFileSync(path,'utf8');
     expect(text).not.toMatch(/local deterministic task|browser second deterministic task|本地 scripted provider 已完成|x-manao-worker-token|Authorization: Bearer|MANAO_DB_PASSWORD|apiKey|test-only-key/i);

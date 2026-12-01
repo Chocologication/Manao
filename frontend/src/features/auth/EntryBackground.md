@@ -57,7 +57,7 @@ document 隐藏时暂停 timeline、代码切换、核心光晕、模块浮动�
 
 ## 运行与验证
 
-在 poc4/frontend 目录运行：
+在 frontend 目录运行：
 
 ```powershell
 pnpm dev:mock --host 127.0.0.1 --port 4183 --strictPort

@@ -1,5 +1,5 @@
 # Manao stage-one Pi worker image. The source tree is forced LF by .gitattributes
-# (poc4/pi-worker/**), so the build context never carries CRLF files regardless of
+# (pi-worker/**), so the build context never carries CRLF files regardless of
 # core.autocrlf. pnpm only — npm is not used anywhere in this image.
 FROM node:24-bookworm-slim AS build
 WORKDIR /app

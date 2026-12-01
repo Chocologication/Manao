@@ -2,9 +2,9 @@
 # Dependency-editing verification for the workspace-agent image (python runtime plan, task 7).
 #
 # Usage (needs a Docker CLI talking to a Linux-container daemon):
-#   bash poc4/python-runner/tests/dependency-editor.sh <workspace-agent-test-image> [prefix]
+#   bash python-runner/tests/dependency-editor.sh <workspace-agent-test-image> [prefix]
 # The image is built with:
-#   docker build -t manao-python-workspace-agent-test poc4/workspace-agent
+#   docker build -t manao-python-workspace-agent-test workspace-agent
 #
 # Drives the REAL HTTP surface (POST /agent/v1/python-dependencies/prepare and /commit) of a
 # real agent container with capability-signed requests — the same Ed25519 line protocol the

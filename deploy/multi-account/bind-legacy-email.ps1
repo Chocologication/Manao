@@ -27,7 +27,7 @@
 
   Database access mechanism (chosen after inspecting this repository's existing patterns):
   the repository already uses the mysql command-line client as a small, dependency-free
-  transport for operator scripts (poc4/frontend/scripts/ai-stage*-verify-ledger.mjs) with
+  transport for operator scripts (frontend/scripts/ai-stage*-verify-ledger.mjs) with
   env-only passwords. This script reuses that mechanism and hardens it:
   - connection settings come only from MANAO_DB_URL / MANAO_DB_USERNAME /
     MANAO_DB_PASSWORD environment variables; there is no password command-line parameter;
@@ -90,14 +90,14 @@
   $env:MANAO_DB_URL='jdbc:mysql://127.0.0.1:3306/manao_poc4'
   $env:MANAO_DB_USERNAME='manao'
   $env:MANAO_DB_PASSWORD=''
-  powershell -NoProfile -File poc4/deploy/multi-account/bind-legacy-email.ps1 -UserId 'u-123' -ExpectedUsername 'legacyuser' -Email 'owner@example.com'
+  powershell -NoProfile -File deploy/multi-account/bind-legacy-email.ps1 -UserId 'u-123' -ExpectedUsername 'legacyuser' -Email 'owner@example.com'
 
 .EXAMPLE
   Run the local disposable-schema self-test (creates and drops its own schema):
   $env:MANAO_DB_URL='jdbc:mysql://127.0.0.1:3306/manao_poc4_test'
   $env:MANAO_DB_USERNAME='manao'
   $env:MANAO_DB_PASSWORD=''
-  powershell -NoProfile -File poc4/deploy/multi-account/bind-legacy-email.ps1 -SelfTest
+  powershell -NoProfile -File deploy/multi-account/bind-legacy-email.ps1 -SelfTest
 #>
 [CmdletBinding()]
 param(

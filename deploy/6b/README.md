@@ -1,4 +1,4 @@
-# Stage 6B Deployment Assets (poc4/deploy/6b)
+# Stage 6B Deployment Assets (deploy/6b)
 
 Deploy the accepted POC4 frontend/backend and database into the cloud cluster namespace
 `manao-stage6b` with its own MySQL instance and schema `manao_poc4_6b`.
@@ -21,7 +21,7 @@ Files:
 
 ## 0. Accepted build baseline (closed and integrated 2026-09-20)
 
-The [acceptance record](../../../docs/topics/stage-6b/evidence/acceptance.md), section 10, is the
+The [acceptance record](../../docs/topics/stage-6b/evidence/acceptance.md), section 10, is the
 authority for what was measured. The versions currently deployed and accepted
 (redeploy with exactly these digests to reproduce the accepted build; never
 redeploy a floating tag):
@@ -42,7 +42,7 @@ increment (2026-09-22, `java-runtime-implementation` plan) adds deployment surfa
 (section 10) on top of this baseline; the currently deployed backend/frontend
 images belong to that increment, and its deployment decisions, resolved image
 digests and acceptance results are recorded in
-[docs/topics/java-runtime/evidence/acceptance.md](../../../docs/topics/java-runtime/evidence/acceptance.md)
+[docs/topics/java-runtime/evidence/acceptance.md](../../docs/topics/java-runtime/evidence/acceptance.md)
 sections 8–9. The old 6B PASS stays untouched by those rounds.
 
 ## 1. Build and publish the backend image
@@ -50,8 +50,8 @@ sections 8–9. The old 6B PASS stays untouched by those rounds.
 From the root of the checkout being deployed (the accepted baseline is available on `master`):
 
 ```bash
-mvn -q -f poc4/backend/pom.xml -DskipTests package   # verify the jar builds
-docker build -t chocologic/manao_images_repository:6b-backend-<yyyymmdd> poc4/backend
+mvn -q -f backend/pom.xml -DskipTests package   # verify the jar builds
+docker build -t chocologic/manao_images_repository:6b-backend-<yyyymmdd> backend
 docker push chocologic/manao_images_repository:6b-backend-<yyyymmdd>
 docker inspect --format '{{index .RepoDigests 0}}' chocologic/manao_images_repository:6b-backend-<yyyymmdd>
 ```
@@ -91,7 +91,7 @@ Create the Secrets from the private env file (run from the selected checkout roo
 KUBECONFIG pointing at the operator kubeconfig):
 
 ```bash
-kubectl create namespace -f poc4/deploy/6b/namespace.yaml || kubectl apply -f poc4/deploy/6b/namespace.yaml
+kubectl create namespace -f deploy/6b/namespace.yaml || kubectl apply -f deploy/6b/namespace.yaml
 kubectl -n manao-stage6b create secret generic manao-mysql-auth \
   --from-literal=MYSQL_ROOT_PASSWORD="$MYSQL_ROOT_PASSWORD" \
   --from-literal=MYSQL_PASSWORD="$MYSQL_PASSWORD"
@@ -116,13 +116,13 @@ kubectl -n manao-stage6b patch secret manao-backend-images -p "{\"stringData\":{
 
 The namespace is created above (or by `kubectl apply -f .../namespace.yaml` in
 section 4) before any Secret. The non-secret ConfigMap is delivered as a file —
-`kubectl apply -f poc4/deploy/6b/configmap.yaml` (also part of the section 4
+`kubectl apply -f deploy/6b/configmap.yaml` (also part of the section 4
 order); backend.yaml reads its two keys via configMapKeyRef, and a missing
 ConfigMap surfaces as CreateContainerConfigError on the backend pod.
 
 Before `kubectl apply -f backend.yaml`, substitute the placeholder
 `image: manao-poc4-backend:replace-me` with `"$BACKEND_IMAGE"` (e.g.
-`sed "s|manao-poc4-backend:replace-me|$BACKEND_IMAGE|" poc4/deploy/6b/backend.yaml | kubectl apply -f -`),
+`sed "s|manao-poc4-backend:replace-me|$BACKEND_IMAGE|" deploy/6b/backend.yaml | kubectl apply -f -`),
 so the running deployment also carries the digest-pinned reference.
 Applying backend.yaml unmodified leaves the pod in ImagePullBackOff by design
 (fail-fast placeholder). The three workspace/runner image values MUST be the
@@ -211,16 +211,16 @@ Notes on this procedure:
 ## 4. Deploy order and health checks
 
 ```bash
-kubectl apply -f poc4/deploy/6b/namespace.yaml
-kubectl apply -f poc4/deploy/6b/service-accounts.yaml
-kubectl apply -f poc4/deploy/6b/backend-rbac.yaml
-kubectl apply -f poc4/deploy/6b/configmap.yaml
-kubectl apply -f poc4/deploy/6b/mysql.yaml
+kubectl apply -f deploy/6b/namespace.yaml
+kubectl apply -f deploy/6b/service-accounts.yaml
+kubectl apply -f deploy/6b/backend-rbac.yaml
+kubectl apply -f deploy/6b/configmap.yaml
+kubectl apply -f deploy/6b/mysql.yaml
 # wait for mysql-0 Ready, THEN create secrets (section 2) if not done, then:
 # backend.yaml ships the placeholder image manao-poc4-backend:replace-me on purpose
 # (fail-fast): applying it unmodified WILL leave the pod in ImagePullBackOff. It MUST
 # be substituted with the digest-pinned BACKEND_IMAGE from section 2 before apply.
-sed "s|manao-poc4-backend:replace-me|$BACKEND_IMAGE|" poc4/deploy/6b/backend.yaml | kubectl apply -f -
+sed "s|manao-poc4-backend:replace-me|$BACKEND_IMAGE|" deploy/6b/backend.yaml | kubectl apply -f -
 kubectl -n manao-stage6b get pods -w
 kubectl -n manao-stage6b logs deploy/backend --tail=200   # fresh schema: Flyway V1..V10; existing schema: "Schema is up to date" (version 9 pre-Python backend, 10 with the Python increment)
 ```
@@ -349,7 +349,7 @@ and restarting `deploy/backend`):
 
 ## 8. Frontend image and deployment
 
-The frontend is a static production build of `poc4/frontend` served by
+The frontend is a static production build of `frontend` served by
 nginx, which also proxies same-origin `/api/` (REST and the
 `/api/v1/ws/run-logs` WebSocket) to the backend Service. The browser talks to
 a single origin only; no second public address is configured.
@@ -372,7 +372,7 @@ Build-time flags are set explicitly in the image (do not rely on env files):
 From the root of the checkout being deployed (the accepted baseline is available on `master`):
 
 ```bash
-docker build --build-arg VITE_ENABLE_AI=true -t chocologic/manao_images_repository:6b-frontend-<yyyymmdd> poc4/frontend
+docker build --build-arg VITE_ENABLE_AI=true -t chocologic/manao_images_repository:6b-frontend-<yyyymmdd> frontend
 docker push chocologic/manao_images_repository:6b-frontend-<yyyymmdd>
 docker inspect --format '{{index .RepoDigests 0}}' chocologic/manao_images_repository:6b-frontend-<yyyymmdd>
 ```
@@ -393,7 +393,7 @@ Service must already exist or the frontend pod will fail to start.
 
 ```bash
 # substitute the placeholder with the digest-pinned image from 8.1, then apply:
-sed "s|manao-poc4-frontend:replace-me|$FRONTEND_IMAGE|" poc4/deploy/6b/frontend.yaml | kubectl apply -f -
+sed "s|manao-poc4-frontend:replace-me|$FRONTEND_IMAGE|" deploy/6b/frontend.yaml | kubectl apply -f -
 kubectl -n manao-stage6b get pods -l app.kubernetes.io/name=manao-frontend -w
 ```
 
@@ -520,7 +520,7 @@ per-project caches. This section describes the deployment surface; since
 2026-09-22 the runtime-deps env wiring ships in-repo (`backend.yaml` +
 `configmap.yaml`, see section 6). Deployment outcomes, resolved image
 tags/digests, checklist results and the E2E run are recorded in
-[docs/topics/java-runtime/evidence/acceptance.md](../../../docs/topics/java-runtime/evidence/acceptance.md)
+[docs/topics/java-runtime/evidence/acceptance.md](../../docs/topics/java-runtime/evidence/acceptance.md)
 sections 8–9, never by rewriting the closed 6B PASS above.
 
 ### 10.1 RBAC increment (apply before the new backend rolls)
@@ -550,7 +550,7 @@ authoritative final judge of a race between preflight and creation.
 
 Deliberately NOT granted: cluster-admin, any cross-namespace write, any Service
 create/delete outside `manao-stage6b`, any PV write/delete. Re-apply with
-`kubectl apply -f poc4/deploy/6b/backend-rbac.yaml`, then roll the backend.
+`kubectl apply -f deploy/6b/backend-rbac.yaml`, then roll the backend.
 Applied and live-verified 2026-09-25: `kubectl diff` confirmed the only increment
 was the ClusterRole `services list`; after apply,
 `kubectl auth can-i list services --all-namespaces --as=system:serviceaccount:manao-stage6b:manao-backend`
@@ -587,8 +587,8 @@ checkout root; export fresh templates first so the image matches the current
 sources):
 
 ```powershell
-mvn -q -f poc4/backend/pom.xml -DskipTests test-compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java -Dexec.mainClass=com.manao.poc4.workspace.MavenSeedTemplateExporter -Dexec.classpathScope=test "-Dmanao.seed.output=<abs>/poc4/backend/target/maven-seed-templates"
-docker build --build-context "seed-templates=<abs>/poc4/backend/target/maven-seed-templates" -t manao-runner-maven-cache poc4/maven-runner
+mvn -q -f backend/pom.xml -DskipTests test-compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java -Dexec.mainClass=com.manao.poc4.workspace.MavenSeedTemplateExporter -Dexec.classpathScope=test "-Dmanao.seed.output=<abs>/backend/target/maven-seed-templates"
+docker build --build-context "seed-templates=<abs>/backend/target/maven-seed-templates" -t manao-runner-maven-cache maven-runner
 docker tag manao-runner-maven-cache chocologic/manao_images_repository:<runner-tag>
 docker push chocologic/manao_images_repository:<runner-tag>
 ```
@@ -630,7 +630,7 @@ backend replica; scale to 0 before schema-incompatible operations).
 
 ### 10.6 Cloud acceptance entry (independent of the 6B suite)
 
-`pnpm --dir poc4/frontend test:e2e:java-runtime` drives only the new
+`pnpm --dir frontend test:e2e:java-runtime` drives only the new
 `java-runtime-lifecycle.spec.ts` against the public ingress:
 
 - `MANAO_RUNTIME_BASE_URL` — deployed frontend URL (missing: the config fails
@@ -656,7 +656,7 @@ backend predates V10, has no `MANAO_PYTHON_RUNNER_IMAGE`, and its schema reports
 version 9. Deployment execution and the cloud acceptance round belong to a
 separate authorized step (plan Task 11); this document only records what must be
 built, configured, checked and how to roll back. Evidence goes to
-[docs/topics/python-runtime/evidence/acceptance.md](../../../docs/topics/python-runtime/evidence/acceptance.md)
+[docs/topics/python-runtime/evidence/acceptance.md](../../docs/topics/python-runtime/evidence/acceptance.md)
 — which at this point contains only implementation-level evidence, never a cloud
 PASS.
 
@@ -798,7 +798,7 @@ acceptance record. Suggested sequence:
    - create one Python console project (smoke): reaches READY, one short run
      SUCCEEDED — then open project creation for users.
 7. Acceptance entry (Task 11, independent of the 6B suite):
-   `pnpm --dir poc4/frontend test:e2e:python-runtime` with `MANAO_RUNTIME_BASE_URL`,
+   `pnpm --dir frontend test:e2e:python-runtime` with `MANAO_RUNTIME_BASE_URL`,
    `MANAO_RUNTIME_USERNAME`, `MANAO_RUNTIME_PASSWORD`,
    `MANAO_RUNTIME_PUBLIC_PORT_1/2` — missing values fail fast, never skip.
    The optional `MANAO_RUNTIME_DEPENDENCY_PENDING_FAULT` enables the

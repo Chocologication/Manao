@@ -14,7 +14,7 @@
   apply-failure reporting when a patch payload cannot be written, idempotent
   already-fixed policies, exact JSON Patch preconditions and policy-only backups.
 
-  Run with: pwsh -NoProfile -File poc4/deploy/multi-account/repair-dependency-policy.test.ps1
+  Run with: pwsh -NoProfile -File deploy/multi-account/repair-dependency-policy.test.ps1
   Exit code 0 when every fixture test passes, non-zero otherwise.
 #>
 Set-StrictMode -Version Latest

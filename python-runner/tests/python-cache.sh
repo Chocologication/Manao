@@ -2,7 +2,7 @@
 # Seed/cache verification for the Python runner image (python runtime plan, task 4).
 #
 # Usage (needs a Docker CLI talking to a Linux-container daemon):
-#   bash poc4/python-runner/tests/python-cache.sh <runtime-test-image> [prefix]
+#   bash python-runner/tests/python-cache.sh <runtime-test-image> [prefix]
 #
 # Proves the seed/cache contract of design section 6 with real containers in the
 # production shape (UID/GID 10001, read-only rootfs, writable per-container /tmp like

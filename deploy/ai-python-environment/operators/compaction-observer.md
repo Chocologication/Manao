@@ -5,7 +5,7 @@
 主操作者需先核对已授权 Pod UID/imageID、闲置状态及运行中 `dist/pi-session.js` 的真实 URL/行号，再短期开启 loopback inspector 和限定 Pod 的本机转发。选择生产 `session.subscribe((event) => { ... })` 内第一条可执行语句所在行；不能使用 TypeScript 源码行号代替部署 JavaScript 行号。
 
 ```powershell
-node poc4/deploy/ai-python-environment/operators/compaction-observer.mjs `
+node deploy/ai-python-environment/operators/compaction-observer.mjs `
   --ws-url 'ws://127.0.0.1:19229/<actual-inspector-id>' `
   --script-url 'file:///app/dist/pi-session.js' `
   --line '<verified-deployed-line>' `
@@ -28,7 +28,7 @@ node poc4/deploy/ai-python-environment/operators/compaction-observer.mjs `
 本地真实 child Node inspector 自测（不访问集群/模型）：
 
 ```powershell
-node --test poc4/deploy/ai-python-environment/operators/compaction-observer.test.mjs
+node --test deploy/ai-python-environment/operators/compaction-observer.test.mjs
 ```
 
 覆盖真实条件断点 start/end、任务身份不匹配、超时拆断点后目标响应、getter 读取异常仍恢复、非 loopback/凭据 URL 拒绝、秘密正文不输出和确定摘要 SHA。子进程与专用临时目录在自测结束后清理。

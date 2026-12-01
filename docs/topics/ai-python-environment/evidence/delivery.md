@@ -55,6 +55,6 @@
 
 构建清理会跨 drive/重启，因此增加删除前的 durable observation，并在原子完成边界选取当前终态；没有新增 schema 或通用任务框架。复审复现的正反交错均由真实 MySQL/Kubernetes mock latch 回归关闭。完成边界沿用当前单后端的 store 同步合同，不授予分布式多后端/HA 保证。
 
-发布产物实际为四项运行时加 frontend，共五项；手册覆盖旧活动任务排空、V20 additive migration、新 scoped workspace-agent 协议、旧 Python workspace 更新、PVC 内容保留与回滚。实际执行需后续授权，入口为[发布手册](../../../../poc4/deploy/ai-python-environment/README.md)和[独立 Playwright 配置](../../../../poc4/frontend/playwright.ai-python.config.ts)。
+发布产物实际为四项运行时加 frontend，共五项；手册覆盖旧活动任务排空、V20 additive migration、新 scoped workspace-agent 协议、旧 Python workspace 更新、PVC 内容保留与回滚。实际执行需后续授权，入口为[发布手册](../../../../deploy/ai-python-environment/README.md)和[独立 Playwright 配置](../../../../frontend/playwright.ai-python.config.ts)。
 
 清理已核对：无本次容器或新建卷残留，4173 本地 fixture 服务已关闭；剩余两个 disposable schema 的创建时间为 2026-10-29，已保留，未触碰共享或运行库。误路径生成的四个会话临时文件和空目录已删除；正式日志、截图、构建缓存及固定测试镜像保留供审阅。实施中一度误提交到主 checkout 的 runner 草稿已从 master 撤回并保存在恢复分支；master 回到 `d0cf75f`，原 `.gitignore` / `.zcode/config.json` 无关修改保留，最终实现均在指定工作树分支。

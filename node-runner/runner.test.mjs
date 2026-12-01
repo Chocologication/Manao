@@ -9,12 +9,12 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { copyProject, execute, runProject } from './runner.mjs';
 
-const root = fileURLToPath(new URL('../../', import.meta.url));
+const root = fileURLToPath(new URL('../', import.meta.url));
 const pnpm = process.env.MANAO_TEST_PNPM;
 assert.ok(pnpm && existsSync(pnpm), 'Set MANAO_TEST_PNPM to the pnpm@10.33.0 CLI');
 const evidence = process.env.MANAO_TEST_OUTPUT ?? mkdtempSync(join(tmpdir(), 'manao-node-test-'));
 mkdirSync(evidence, { recursive: true });
-const resources = join(root, 'poc4/backend/src/main/resources');
+const resources = join(root, 'backend/src/main/resources');
 const cache = join(evidence, 'cache');
 const templateIds = ['node-javascript-console', 'node-javascript-web', 'node-typescript-console', 'node-typescript-web'];
 function fixture(id) {

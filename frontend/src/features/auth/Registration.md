@@ -34,6 +34,6 @@
 
 ## 验证范围
 
-整合验证包含前端 TypeScript、相关 ESLint、Vitest、Playwright 账号生命周期及登录动画、生产构建和 browser boundary。精确结果见[本次本地整合记录](../../../../../docs/topics/frontend-integration/evidence/2026-11-02.md)。
+整合验证包含前端 TypeScript、相关 ESLint、Vitest、Playwright 账号生命周期及登录动画、生产构建和 browser boundary。精确结果见[本次本地整合记录](../../../../docs/topics/frontend-integration/evidence/2026-11-02.md)。
 
 本地浏览器测试使用 mock，不代表真实后端、真实邮箱投递或真实 AI 模型已经联调通过。

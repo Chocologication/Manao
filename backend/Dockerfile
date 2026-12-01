@@ -1,5 +1,5 @@
 # Manao poc4 backend - Spring Boot service image (Java 17, non-root, in-cluster).
-# Build context: poc4/backend (see .dockerignore). Produces an immutable, tagged image;
+# Build context: backend (see .dockerignore). Produces an immutable, tagged image;
 # the deploy pipeline must pin the pushed image by digest before referencing it in cluster manifests.
 
 FROM maven:3.9.9-eclipse-temurin-17 AS build

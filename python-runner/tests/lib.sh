@@ -1,9 +1,9 @@
-# poc4/python-runner/tests/lib.sh
+# python-runner/tests/lib.sh
 # Shared hardened harness helpers for the Python runner container tests (python runtime
 # plan, task 4). Sourced by runtime-lifecycle.sh and python-cache.sh — never executed.
 #
 # The Docker ownership pattern is the one accepted for Task 3's
-# poc4/maven-runner/tests/runtime-lifecycle.sh, extracted here so both Task 4 suites use
+# maven-runner/tests/runtime-lifecycle.sh, extracted here so both Task 4 suites use
 # one implementation instead of diverging copies:
 #   - container and volume names are unique per invocation (invocation prefix + host pid);
 #   - containers are registered for cleanup only after their create+start succeeded;

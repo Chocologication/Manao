@@ -21,8 +21,8 @@ The seed repository comes from the real workspace templates, exported by the tes
 exporter, and is passed to the build as the named context `seed-templates`
 (PowerShell, from the implementation checkout root; `<abs>` = absolute checkout path):
 
-    mvn -q -f poc4/backend/pom.xml -DskipTests test-compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java -Dexec.mainClass=com.manao.poc4.workspace.MavenSeedTemplateExporter -Dexec.classpathScope=test "-Dmanao.seed.output=<abs>\poc4\backend\target\maven-seed-templates"
-    docker build --build-context "seed-templates=<abs>\poc4\backend\target\maven-seed-templates" -t manao/maven-runner:<tag> poc4/maven-runner
+    mvn -q -f backend/pom.xml -DskipTests test-compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java -Dexec.mainClass=com.manao.poc4.workspace.MavenSeedTemplateExporter -Dexec.classpathScope=test "-Dmanao.seed.output=<abs>\backend\target\maven-seed-templates"
+    docker build --build-context "seed-templates=<abs>\backend\target\maven-seed-templates" -t manao/maven-runner:<tag> maven-runner
     docker push <registry>/manao/maven-runner:<tag>
     docker buildx imagetools inspect <registry>/manao/maven-runner:<tag>
 
@@ -36,11 +36,11 @@ will schedule Run Jobs before startup measurements (or record the cold-image con
 
 An image-seeded Maven repository plus a private persistent cache on each project's
 existing workspace PVC is implemented (C1/C2 of the
-[implementation supplement](../../docs/topics/java-runtime/plans/2026-09-22-java-maven-cache-implementation-plan.md)):
+[implementation supplement](../docs/topics/java-runtime/plans/2026-09-22-java-maven-cache-implementation-plan.md)):
 actual-template export, the named Docker build context, the fixed root-owned
 `manao-maven` wrapper, non-root cache access and focused container tests
-(`poc4/maven-runner/tests/maven-cache.sh`). Performance and cloud acceptance evidence is
-recorded only in [docs/topics/java-runtime/evidence/acceptance.md](../../docs/topics/java-runtime/evidence/acceptance.md).
+(`maven-runner/tests/maven-cache.sh`). Performance and cloud acceptance evidence is
+recorded only in [docs/topics/java-runtime/evidence/acceptance.md](../docs/topics/java-runtime/evidence/acceptance.md).
 
 Cache integration preserves the current Maven goals and the Web supervisor's claim,
 stop and deadline behavior. No cache PVC or user-facing cache option is added.

@@ -1,6 +1,6 @@
 # AI 多会话上下文：发布与验收准备
 
-2026-10-19：本地实现之后用户明确授权“发布到集群，然后继续按计划进行”。三镜像已构建/push并部署到`kubernetes-admin@learn`的`manao-stage6b`，运行库V13成功。round1/2的harness失败保留；修复独立审查后，round3真实主链1/1通过（38.4s），旧task-only真实冒烟和同请求重放通过。后续`13d8d1e`文件工具结果展示修复另行构建并发布frontend单镜像，digest=`sha256:738c3c73d4201cc2d2e67b9eb8e8209f5d63a0518fc88ab9e0292d8893c082cb`，原历史read_file/list_files在浏览器回放成功；不涉及模型、backend/worker、迁移或既有项目清理。云端75%自动触发仍NOT_RUN，不扩授Stage2/Stage4。Git push/merge和既有项目删除未执行。[本切片证据](../../../docs/topics/ai-context/evidence/acceptance.md)拥有实际结果；以下原发布模板与本次follow-up实际记录分开。
+2026-10-19：本地实现之后用户明确授权“发布到集群，然后继续按计划进行”。三镜像已构建/push并部署到`kubernetes-admin@learn`的`manao-stage6b`，运行库V13成功。round1/2的harness失败保留；修复独立审查后，round3真实主链1/1通过（38.4s），旧task-only真实冒烟和同请求重放通过。后续`13d8d1e`文件工具结果展示修复另行构建并发布frontend单镜像，digest=`sha256:738c3c73d4201cc2d2e67b9eb8e8209f5d63a0518fc88ab9e0292d8893c082cb`，原历史read_file/list_files在浏览器回放成功；不涉及模型、backend/worker、迁移或既有项目清理。云端75%自动触发仍NOT_RUN，不扩授Stage2/Stage4。Git push/merge和既有项目删除未执行。[本切片证据](../../docs/topics/ai-context/evidence/acceptance.md)拥有实际结果；以下原发布模板与本次follow-up实际记录分开。
 
 ## 1. 构建和不变身份
 
@@ -16,9 +16,9 @@ runner、workspace-agent、initializer、共用NetworkPolicy未重建。三个ta
 # cwd: repository root；先填最终已审查提交和release标识，不直接运行占位符
 git rev-parse HEAD
 git status --short
-docker build -t chocologic/manao_images_repository:ai-context-backend-<release> poc4/backend
-docker build -t chocologic/manao_images_repository:ai-context-worker-<release> poc4/pi-worker
-docker build --build-arg VITE_ENABLE_AI=true -t chocologic/manao_images_repository:ai-context-frontend-<release> poc4/frontend
+docker build -t chocologic/manao_images_repository:ai-context-backend-<release> backend
+docker build -t chocologic/manao_images_repository:ai-context-worker-<release> pi-worker
+docker build --build-arg VITE_ENABLE_AI=true -t chocologic/manao_images_repository:ai-context-frontend-<release> frontend
 # 获授权后才push这三个确切tag，并逐个记录实际RepoDigest。
 ```
 
@@ -56,7 +56,7 @@ Run归属另核对；发现活动Run不是自动停止/删除授权。旧task-on
 配置默认在browser启动前拒绝缺条件并标NOT_RUN。最初本地阶段只验证拒绝路径；另获授权后已执行真实主链，结果见证据§7。后续授权复验使用以下模板，不能直接重放旧任务或checkpoint：
 
 ```powershell
-# cwd: poc4/frontend；所有值均来自本轮真实目标，凭据仅保存在私有环境
+# cwd: frontend；所有值均来自本轮真实目标，凭据仅保存在私有环境
 $env:MANAO_AI_ACCEPTANCE_BASE_URL = '<frontend-http-origin>'
 $env:MANAO_AI_ACCEPTANCE_PROJECT_ID = '<disposable-project-uuid>'
 $env:MANAO_AI_ACCEPTANCE_USERNAME = '<owner>'
@@ -78,7 +78,7 @@ pnpm test:e2e:ai-context
 
 2026-10-19按提交`13d8d1e6afc2ead19a8e30ce8b2c0fc7ceb95345`只发布frontend，tag为`ai-tool-result-frontend-13d8d1e`、registry digest为`sha256:738c3c73d4201cc2d2e67b9eb8e8209f5d63a0518fc88ab9e0292d8893c082cb`。`manao-stage6b/frontend` rollout成功；新Pod为`frontend-6956975667-cxcdc`、UID=`8a1229de-c723-4b16-8a12-378edc67fb49`，实际imageID与digest一致。没有后端/worker/schema变更，不需要迁移或模型请求。
 
-同一disposable项目`4a355478-0ec5-457c-9c73-fad09d98bf79`中，UI重新读取原持久化`list_files src/test/java`和`read_file AppTest.java`结果并按文本展示。原历史未重放工具。精确命令、测试和证据见[acceptance §8](../../../docs/topics/ai-context/evidence/acceptance.md)；可回滚frontend image digest为本切片先前的`sha256:d337a613f6e60ecfd59eb7b5fe03e6eaa12b2ed536654aebf24dc91381b41e5a`。
+同一disposable项目`4a355478-0ec5-457c-9c73-fad09d98bf79`中，UI重新读取原持久化`list_files src/test/java`和`read_file AppTest.java`结果并按文本展示。原历史未重放工具。精确命令、测试和证据见[acceptance §8](../../docs/topics/ai-context/evidence/acceptance.md)；可回滚frontend image digest为本切片先前的`sha256:d337a613f6e60ecfd59eb7b5fe03e6eaa12b2ed536654aebf24dc91381b41e5a`。
 
 主链：UI创建A→read_file读取有界fixture并记住bookId和随机标记→新task遵守→UI创建B并检查历史隔离→确认A/B及项目无占用→固定worker重建→重新打开A→UI手动压缩→逐项原历史仍在→下一轮仍遵守。B真实模型不提及标记仅是补充，本地真实Pi scripted provider实际context捕获才证明上下文未带A。摘要是有损概括，真实模型质量仍需该轮结果；no-op摘要不能满足本主链的新增compaction标记。
 
@@ -97,7 +97,7 @@ harness 核对每轮原 task 的全部 tool_call/tool_result：首轮严格一�
 
 ## 5. Streaming / reasoning / Markdown V14 release
 
-2026-10-20: user authorized publication and continuation after final local review Approved. Source `a7d004119dd2439d09a4ef86890b2f8ab00658d7` is **BUILT / PUSHED / DEPLOYED** to `kubernetes-admin@learn` / `manao-stage6b`; runtime V14 applied once, private backup/disposable restore and old-artifact compatibility passed. [Output acceptance](../../../docs/topics/ai-output/evidence/acceptance.md) owns actual identities, data checks, failed real rounds and final real-model verdict. Real round1 FAILED at a reconnect checkpoint after its high task completed; subsequent harness-only `310fa9a` changes no deployed image. This section preserves preceding actual V13/context rollout; those old digests remain rollback references, not this output release.
+2026-10-20: user authorized publication and continuation after final local review Approved. Source `a7d004119dd2439d09a4ef86890b2f8ab00658d7` is **BUILT / PUSHED / DEPLOYED** to `kubernetes-admin@learn` / `manao-stage6b`; runtime V14 applied once, private backup/disposable restore and old-artifact compatibility passed. [Output acceptance](../../docs/topics/ai-output/evidence/acceptance.md) owns actual identities, data checks, failed real rounds and final real-model verdict. Real round1 FAILED at a reconnect checkpoint after its high task completed; subsequent harness-only `310fa9a` changes no deployed image. This section preserves preceding actual V13/context rollout; those old digests remain rollback references, not this output release.
 
 | New component | Release identity | Execution |
 | --- | --- | --- |
@@ -120,11 +120,11 @@ Private required environment: MANAO_AI_ACCEPTANCE_BASE_URL explicitHTTPorigin, M
 - Publication PASS: all three standard images above are deployed, Ready/single replica; actual imageIDs match OCI digests. Backend/worker Recreate preserved. Runtime V14 checksum1063954255 succeeded once;38 legacy efforts remainNULL and six tables' original columns retain equal ordered SHA256. Private pre-V14 backup retained, random disposable restore matched and was migrated using the actual new artifact; actual previous backend artifact validated futureV14 and read all38 tasks. Full old app startup/write/real-cluster rollback was not exercised. Rollback image tuple remains previous backend `bc23140a3130f5bd5c0e598c3edbd00d95f99d5f2135969e4f6b9d04242295ec`, worker `8a933471e8b92bbd167ceda4b24ee4976d7150f48f7f1831f234fa90aa402971`, frontend `738c3c73d4201cc2d2e67b9eb8e8209f5d63a0518fc88ab9e0292d8893c082cb`; retain V14 column/history, never drop/reset to roll back.
 - Real acceptance is partial, not a combined PASS. Round1 FAILED at late reconnect checkpoint; reviewed harness-only `310fa9a` fixes display abort timing. Round2 high/off browser checkpoints passed, low task COMPLETED but streaming timing UNVERIFIED; no precise missing-condition diagnosis is claimed. A fixed-identity max-only continuation passed1/1, verified prior histories and refreshed max history/default, and made exactly one new max task. All four task efforts and actual provider whitelist are verified, all max_tokens8192/max unchanged. The earlier failed matrix remains FAILED. No repeated whole paid run was used to force a pass.
 - The temporary worker-only request whitelist preload was removed at global idle; final worker Pod `manao-pi-worker-56fc457bf-g87q9`, UID `216e83c1-63b8-4ec2-a709-20ed58b15ea9`, same digest/Ready/restart0. NODE_OPTIONS/mount/volume absent, dedicated ConfigMap count0. Disposable restore schema dropped1→0; private backup kept. Verification port-forward closed. No project/application/diagnostic resources were deleted.
-- Final global task/compact/Run occupancy0/0/0, project remains READY/revision23, all five new paid tasks COMPLETED. Actual Pi three packages1.2.0, readiness200/UP/public200. Source images remain `a7d0041`; later `310fa9a` only changes the local real-acceptance harness. See [unique acceptance](../../../docs/topics/ai-output/evidence/acceptance.md) and [sanitized evidence](../../../docs/topics/ai-output/evidence/real-release-safe.json) for task IDs, timings and final identities. No Git push/merge, Stage2 remains PAUSED/NOT_GRANTED; user acceptance is not inferred.
+- Final global task/compact/Run occupancy0/0/0, project remains READY/revision23, all five new paid tasks COMPLETED. Actual Pi three packages1.2.0, readiness200/UP/public200. Source images remain `a7d0041`; later `310fa9a` only changes the local real-acceptance harness. See [unique acceptance](../../docs/topics/ai-output/evidence/acceptance.md) and [sanitized evidence](../../docs/topics/ai-output/evidence/real-release-safe.json) for task IDs, timings and final identities. No Git push/merge, Stage2 remains PAUSED/NOT_GRANTED; user acceptance is not inferred.
 
 ### 5.2 Context usage ring: authorized frontend release (2026-10-20)
 
-[Context acceptance section 9](../../../docs/topics/ai-context/evidence/acceptance.md) owns local verification and the subsequently authorized publication. Source1f41cf575014d70aa83212b26cca45b00cd801a5 was committed before building the standard frontend image with VITE_ENABLE_AI=true. Tag=chocologic/manao_images_repository:ai-context-usage-frontend-1f41cf5; BUILT/PUSHED/DEPLOYED, OCI index=sha256:7149afb9cd7feed8c9a5d0ff1ea5048f54103e93a8974a957ea094309b6bf37c, linux/amd64 child=sha256:42acac365dc5eae8ac161055b5b59e4ec4b7ec40d5ab92e792a30d5b1524250d; USER101. Scope is frontend only.
+[Context acceptance section 9](../../docs/topics/ai-context/evidence/acceptance.md) owns local verification and the subsequently authorized publication. Source1f41cf575014d70aa83212b26cca45b00cd801a5 was committed before building the standard frontend image with VITE_ENABLE_AI=true. Tag=chocologic/manao_images_repository:ai-context-usage-frontend-1f41cf5; BUILT/PUSHED/DEPLOYED, OCI index=sha256:7149afb9cd7feed8c9a5d0ff1ea5048f54103e93a8974a957ea094309b6bf37c, linux/amd64 child=sha256:42acac365dc5eae8ac161055b5b59e4ec4b7ec40d5ab92e792a30d5b1524250d; USER101. Scope is frontend only.
 
 On kubernetes-admin@learn / manao-stage6b, set image deployment/frontend container frontend to the new OCI index digest. Rollout succeeded; Pod=frontend-94bd6cff9-bxg86, UID=c42b3cba-3316-46ba-8229-d597b43cd7a6, imageID matches the index digest, generation/observed21, Ready1/1/restart0. Previous frontend digest8d90abdf44f5e2af50c61810b8640e532e1e8b95bffdd9172f017f929e82b89a remains the rollback target. Backend and worker images/Pod identities unchanged; no migration or data cleanup.
 
@@ -136,7 +136,7 @@ Public root200 now references index-0JstDDrj.js / index-dST7lErr.css. Actual bro
 
 发布前对实际镜像 HTML/assets/sourcemap 做 `grep -r -l -E` 扫描，无 fixture/session/mock 标记（status1）；mock SW 文件不存在。最初使用的 `grep --include` 在 BusyBox 不支持，该次扫描无效，已丢弃并以上述有效扫描重验。3 个 Node 均 Ready、无 Pending Pod，node1 无 pressure，request CPU57%/memory58%；Metrics API 不可用，这些 request 比率不是实时利用率。
 
-[集群安全记录](../../../docs/topics/ai-ui/evidence/cluster-release-safe.json)拥有前后 Deployment/Pod 身份：`kubernetes-admin@learn` / `manao-stage6b`，frontend generation/observed 21→22，Ready1/1，Pod `frontend-844c8f768-2wtcb`，UID `be2f3587-8684-4997-98aa-55983add65d3`，restart0、imageID 与新 OCI index 一致。backend generation39、Pod UID `a5851be2-d432-4cbc-8c4d-3e5fb1d653f9`、restart5、digest `726c095f15d4866fbcea48146c90faf2fb1a6d680f02629f6ea893e49f694af1`；worker generation29、Pod UID `216e83c1-63b8-4ec2-a709-20ed58b15ea9`、restart2、digest `dd06e4148d466127914ebf0bc04e27b5f078d4061f4485f1c0b4221831e269f8`，均与发布前一致。没有 backend/worker 部署或重启、迁移、数据修改或资源清理。
+[集群安全记录](../../docs/topics/ai-ui/evidence/cluster-release-safe.json)拥有前后 Deployment/Pod 身份：`kubernetes-admin@learn` / `manao-stage6b`，frontend generation/observed 21→22，Ready1/1，Pod `frontend-844c8f768-2wtcb`，UID `be2f3587-8684-4997-98aa-55983add65d3`，restart0、imageID 与新 OCI index 一致。backend generation39、Pod UID `a5851be2-d432-4cbc-8c4d-3e5fb1d653f9`、restart5、digest `726c095f15d4866fbcea48146c90faf2fb1a6d680f02629f6ea893e49f694af1`；worker generation29、Pod UID `216e83c1-63b8-4ec2-a709-20ed58b15ea9`、restart2、digest `dd06e4148d466127914ebf0bc04e27b5f078d4061f4485f1c0b4221831e269f8`，均与发布前一致。没有 backend/worker 部署或重启、迁移、数据修改或资源清理。
 
 本次前端切换对应的可复用命令（运行时仅替换 frontend）：
 
@@ -152,9 +152,9 @@ kubectl --context kubernetes-admin@learn -n manao-stage6b set image deployment/f
 kubectl --context kubernetes-admin@learn -n manao-stage6b rollout status deployment/frontend --timeout=180s
 ```
 
-公网 `http://1.12.245.235:30080/` HTTP200，引用 `index-Be3JTCfu.js` / `index-CiiA_nSb.css`；这两项和 `WorkbenchPage-Um_W5ZqW.js` / `WorkbenchPage-BRSegDPZ.css` 均 HTTP200。[公网安全回放记录](../../../docs/topics/ai-ui/evidence/public-release-safe.json)记录真实登录后的既有项目 `4a355478-0ec5-457c-9c73-fad09d98bf79` 前后均 READY、10 个既有会话；选中 `6328bc93-fb38-4da3-a305-dad64b825f69`，head26、history12，上下文 2,633/1,048,576（0.251102%）。四档滑块只改变本地值、未 Submit；侧栏显隐保留选择，切到 File 恢复 Run Insights，回到 AI 恢复会话侧栏，打开一个既有工具结果 GET。page errors/API5xx/意外 mutation 均0，无 mock SW、无页面横向溢出。浏览器拦截除登录外的非 GET；task submission/model call/compaction 均0。未保留凭据、原始用户内容、截图或 trace。
+公网 `http://1.12.245.235:30080/` HTTP200，引用 `index-Be3JTCfu.js` / `index-CiiA_nSb.css`；这两项和 `WorkbenchPage-Um_W5ZqW.js` / `WorkbenchPage-BRSegDPZ.css` 均 HTTP200。[公网安全回放记录](../../docs/topics/ai-ui/evidence/public-release-safe.json)记录真实登录后的既有项目 `4a355478-0ec5-457c-9c73-fad09d98bf79` 前后均 READY、10 个既有会话；选中 `6328bc93-fb38-4da3-a305-dad64b825f69`，head26、history12，上下文 2,633/1,048,576（0.251102%）。四档滑块只改变本地值、未 Submit；侧栏显隐保留选择，切到 File 恢复 Run Insights，回到 AI 恢复会话侧栏，打开一个既有工具结果 GET。page errors/API5xx/意外 mutation 均0，无 mock SW、无页面横向溢出。浏览器拦截除登录外的非 GET；task submission/model call/compaction 均0。未保留凭据、原始用户内容、截图或 trace。
 
-此镜像相对先前线上 `1f41cf5` 也包含 `94c8047` 合入的 Cloud IDE 视觉变化（登录、项目、主题、工作台、日志 UI），以及本轮 AI 样式；没有 API/业务合同变化。本地证据保留在 [Frontend README](../../../docs/topics/ai-ui/evidence/frontend-change-record.md#ai-界面本地交付2026-10-20)，本节只证明实际前端发布与现有历史只读回放，不建立新的模型/工程阶段 PASS。Stage2 仍 PAUSED / NOT_GRANTED；Stage3 用户确认使命完成；Stage4 未开始。Git push/merge 未执行。
+此镜像相对先前线上 `1f41cf5` 也包含 `94c8047` 合入的 Cloud IDE 视觉变化（登录、项目、主题、工作台、日志 UI），以及本轮 AI 样式；没有 API/业务合同变化。本地证据保留在 [Frontend README](../../docs/topics/ai-ui/evidence/frontend-change-record.md#ai-界面本地交付2026-10-20)，本节只证明实际前端发布与现有历史只读回放，不建立新的模型/工程阶段 PASS。Stage2 仍 PAUSED / NOT_GRANTED；Stage3 用户确认使命完成；Stage4 未开始。Git push/merge 未执行。
 
 ### 5.4 AI 界面文案与洞察收敛（2026-10-21）
 

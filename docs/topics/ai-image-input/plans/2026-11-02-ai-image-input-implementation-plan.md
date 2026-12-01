@@ -53,13 +53,13 @@
 
 - 2026-11-02 查阅 DeepSeek 官方 Vision 文档：`deepseek-flash` 支持图片输入，现有 Chat Completions 协议可发送 `image_url` + Base64 data URL；无需切换 Responses API。当前官方请求体上限为 48 MiB，支持 JPEG/PNG/GIF/WebP；这些属于上游能力，不另做一套更严的上传限制。
 - 项目声明并安装的 Pi SDK 均为 **1.2.0**。该版本支持 `ImageContent { type: 'image', data, mimeType }`、`session.prompt(text, { images })`，以及调用模型前的 `agent.transformContext`。第一版无须为此升级 SDK。
-- 但 [`pi-session.ts`](../../../../poc4/pi-worker/src/pi-session.ts) 的 `buildModelRuntime()` 把输入写死为 `input: ['text']`，运行时只执行 `session.prompt(prompt)`。已安装 SDK 会将不支持视觉的模型中的图片降级为文字占位，必须修正能力声明并验证实际请求。
-- [`AgentTaskController.java`](../../../../poc4/backend/src/main/java/com/manao/poc4/ai/AgentTaskController.java)、[`AgentContracts.java`](../../../../poc4/backend/src/main/java/com/manao/poc4/ai/AgentContracts.java) 和前端任务接口目前没有附件字段。
-- [`AgentConversationStore.java`](../../../../poc4/backend/src/main/java/com/manao/poc4/ai/AgentConversationStore.java) 在创建任务的同一事务中记录 `manao_user_request`，浏览器历史是单独的投影；这是绑定图片的现有入口。
-- [`conversation-context.ts`](../../../../poc4/pi-worker/src/conversation-context.ts) 与后端均限制原生历史单条 2 MiB、上下文页 4 MiB；worker 的启动请求上限仅 64 KiB。图片 Base64 不应进入这些通道，也不应靠全局抬高限制解决。
-- [`pi-worker.yaml`](../../../../poc4/deploy/ai-stage1/pi-worker.yaml) 中 worker 只有自己的 `emptyDir`，没有项目 PVC；[`pi-session.ts`](../../../../poc4/pi-worker/src/pi-session.ts) 禁用内置文件/Shell 工具。把 PVC 路径写进 prompt 不会让模型看到图片。
-- [`WorkspaceResourceFactory.java`](../../../../poc4/backend/src/main/java/com/manao/poc4/kubernetes/WorkspaceResourceFactory.java) 已将项目目录挂载到 workspace-agent 的 `/workspace`；普通文件路径规则和 AI 工具拒绝 `.manao` 内部路径。
-- [`httpClient.ts`](../../../../poc4/frontend/src/api/httpClient.ts) 已有带账号隔离的认证发送逻辑和 `requestBlob()`，但普通 `request()` 只发送 JSON。上传需扩展二进制/表单发送方式，历史图片需走授权 Blob 读取。
+- 但 [`pi-session.ts`](../../../../pi-worker/src/pi-session.ts) 的 `buildModelRuntime()` 把输入写死为 `input: ['text']`，运行时只执行 `session.prompt(prompt)`。已安装 SDK 会将不支持视觉的模型中的图片降级为文字占位，必须修正能力声明并验证实际请求。
+- [`AgentTaskController.java`](../../../../backend/src/main/java/com/manao/poc4/ai/AgentTaskController.java)、[`AgentContracts.java`](../../../../backend/src/main/java/com/manao/poc4/ai/AgentContracts.java) 和前端任务接口目前没有附件字段。
+- [`AgentConversationStore.java`](../../../../backend/src/main/java/com/manao/poc4/ai/AgentConversationStore.java) 在创建任务的同一事务中记录 `manao_user_request`，浏览器历史是单独的投影；这是绑定图片的现有入口。
+- [`conversation-context.ts`](../../../../pi-worker/src/conversation-context.ts) 与后端均限制原生历史单条 2 MiB、上下文页 4 MiB；worker 的启动请求上限仅 64 KiB。图片 Base64 不应进入这些通道，也不应靠全局抬高限制解决。
+- [`pi-worker.yaml`](../../../../deploy/ai-stage1/pi-worker.yaml) 中 worker 只有自己的 `emptyDir`，没有项目 PVC；[`pi-session.ts`](../../../../pi-worker/src/pi-session.ts) 禁用内置文件/Shell 工具。把 PVC 路径写进 prompt 不会让模型看到图片。
+- [`WorkspaceResourceFactory.java`](../../../../backend/src/main/java/com/manao/poc4/kubernetes/WorkspaceResourceFactory.java) 已将项目目录挂载到 workspace-agent 的 `/workspace`；普通文件路径规则和 AI 工具拒绝 `.manao` 内部路径。
+- [`httpClient.ts`](../../../../frontend/src/api/httpClient.ts) 已有带账号隔离的认证发送逻辑和 `requestBlob()`，但普通 `request()` 只发送 JSON。上传需扩展二进制/表单发送方式，历史图片需走授权 Blob 读取。
 
 ### 2.3 DeepSeek Files API 的可行性
 

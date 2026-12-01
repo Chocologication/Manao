@@ -29,7 +29,7 @@
 | 2026-09-12–13 | 落实异常/并发/重启后的清理，避免 afterAll 成功掩盖残留。 | 实现生命周期互斥、initializer/工作负载/PVC 分层清理、关联 DB 事务、资源台账与只读 verifier；修复 JDBC 注入等实测问题。9 月 13 日记录 C01–C08 8/8 与 basic 5/5；仍非旧完整 6A 门禁通过。 | [清理验收历史](../../archive/early-workbench/evidence/stage-6/cleanup-acceptance.md)；`817e359` |
 | 2026-09-14 | 用户指出设计复杂度妨碍 MVP 交付，要求回到第一性原理。 | 核心改为“编辑 → 保存 → 真实运行 → 日志/结果 → 修改 → 再运行”；区分产品运行时、本地集群适配和测试运维层。讨论删 receipt/fencing/Terminal 等属于建议，不代表源码已删除。 | [简化审查](../../archive/early-workbench/2026-09-14-codex-review-for-simplify.md)；任务“明确 POC4 核心闭环目标” |
 | 2026-09-15 | 不推倒重写，只修断点，先交付闭环。 | 修正 Run 结果持久化/历史分页，接通 WebSocket；Terminal 默认退出主路径；严格验证失败后修正成功、重登录文件/历史保留。当时报告 MVP PASS，但不宣称 6A PASS，全量后端仍有失败。 | [MVP 规格](specs/2026-09-15-poc4-mvp-loop-design.md)；[MVP 计划](plans/2026-09-15-poc4-mvp-core-loop-implementation-plan.md)；[当时证据](../../archive/early-workbench/2026-09-15-poc4-mvp-core-loop-evidence.md) |
-| 2026-09-15–16 | 用户追问为何 Run 执行测试，而不是自己的 Java 程序；决定最小修改。 | Job、策略、模板和前端合同改为 `mvn -q -DskipTests compile exec:java`；默认 main 为 `com.example.app.App`。9 月 16 日提交 `125daa3` 同时收纳多项 MVP/重载修改。 | 任务“查找运行前 Maven 决策”；[当前 Job 命令](../../../poc4/backend/src/main/java/com/manao/poc4/kubernetes/JobResourceFactory.java)；[模板入口](../../../poc4/backend/src/main/resources/workspace-template/pom.xml) |
+| 2026-09-15–16 | 用户追问为何 Run 执行测试，而不是自己的 Java 程序；决定最小修改。 | Job、策略、模板和前端合同改为 `mvn -q -DskipTests compile exec:java`；默认 main 为 `com.example.app.App`。9 月 16 日提交 `125daa3` 同时收纳多项 MVP/重载修改。 | 任务“查找运行前 Maven 决策”；[当前 Job 命令](../../../backend/src/main/java/com/manao/poc4/kubernetes/JobResourceFactory.java)；[模板入口](../../../backend/src/main/resources/workspace-template/pom.xml) |
 | 2026-09-16 | 旧项目显示 READY，但 workspace Pod 已不在，文件无法打开。 | owner 校验后的项目详情 GET 按需恢复 Pod/Service，复用原 PVC；不重写模板。PVC 确实缺失才记 WORKSPACE_STORAGE_MISSING；传输错误返回 503。 | [恢复记录](../../archive/early-workbench/evidence/stage-6/2026-09-16-workspace-open-recovery.md)；`22148ad`、`c6ece43` |
 | 2026-09-16 | Run 结束后重载失败，Retry 仍不能解锁。 | 先按目录检查路径，避免把目录当文件解析；重载时暂停 UI 自动文件查询并卸载编辑器，防止竞争读触发 PROJECT_BUSY；读成功后再解锁。真实成功/失败 Run 后均有 Retry + Save 200 记录。 | [重载修复记录](../../archive/early-workbench/evidence/stage-6/2026-09-16-workspace-reload-retry.md) |
 | 2026-09-16 | 用户将“手动删除项目”加入最小完整生命周期。 | 复用删除服务，增加永久删除确认与 Continue deletion；不乐观移除、不自动重放 DELETE。补充 PV/NFS 策略核查；不引入后台清扫、队列或新删除任务系统。历史删除测试的 6 failures / 1 error 经测试替身补齐 inspect 后修正；定向回归通过。 | 删除任务；[删除实现记录](../../archive/early-workbench/evidence/stage-6/2026-09-16-project-deletion-mvp.md) |
@@ -59,7 +59,7 @@
 2. **决策来龙去脉：** 本记录；新决策按时间追加，不抹掉旧判断。
 3. **历史设计与计划：** 以上旧设计、修复/MVP 计划解释意图，不独立定义现行 6A 范围，也不授权重新执行。
 4. **历史报告与附件：** 旧 gate、cleanup、MVP、恢复、删除报告和 JSON/截图保留为来源附件；当前事实文档汇总并标注日期/范围。
-5. **后续 6B：** 原 Tasks 10–12 已被本次迁云范围替代；阶段已关闭，不再是待执行清单。当前云端证据见 [6B 验收](../stage-6b/evidence/acceptance.md)，操作见 [部署 README](../../../poc4/deploy/6b/README.md)。
+5. **后续 6B：** 原 Tasks 10–12 已被本次迁云范围替代；阶段已关闭，不再是待执行清单。当前云端证据见 [6B 验收](../stage-6b/evidence/acceptance.md)，操作见 [部署 README](../../../deploy/6b/README.md)。
 
 ## 5. 本次直接核查的四个任务
 

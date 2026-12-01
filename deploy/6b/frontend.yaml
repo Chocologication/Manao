@@ -1,6 +1,6 @@
 # Frontend Deployment for Stage 6B (namespace manao-stage6b).
 #
-# - Serves the production static build (poc4/frontend/Dockerfile) and proxies
+# - Serves the production static build (frontend/Dockerfile) and proxies
 #   same-origin /api/ (REST + WebSocket) to the backend Service
 #   `backend.manao-stage6b.svc.cluster.local:8080`; the browser therefore talks
 #   to a single origin only.

@@ -21,7 +21,7 @@
  * The script only pre-seeds inputs. It never writes Pi repair code, never touches
  * the user's pom, and never uploads the acceptance pom (that file belongs to the
  * independent re-verification build, controlled by the acceptance operator - see
- * poc4/deploy/ai-stage1/README.md). Running it twice creates a SECOND unique
+ * deploy/ai-stage1/README.md). Running it twice creates a SECOND unique
  * project on purpose; every run's id is independent.
  *
  * Usage: node scripts/ai-stage1-bootstrap.mjs
@@ -223,7 +223,7 @@ summary.seededAt = new Date().toISOString();
 
 console.log(JSON.stringify(summary, null, 2));
 console.log(
-  '[bootstrap] NEXT STEPS (see poc4/deploy/ai-stage1/README.md):\n'
+  '[bootstrap] NEXT STEPS (see deploy/ai-stage1/README.md):\n'
     + `  1. (re)start the acceptance backend with MANAO_AI_ENABLED=true and MANAO_AI_PROJECT_ID=${summary.projectId}\n`
     + '  2. start the Pi worker with a REAL provider configuration (no key: starts must be refused, never mocked)\n'
     + `  3. run the acceptance: MANAO_AI_ACCEPTANCE_PROJECT_ID=${summary.projectId} pnpm test:e2e:ai-stage1\n`

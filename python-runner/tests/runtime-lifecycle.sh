@@ -3,7 +3,7 @@
 # launcher (python runtime plan, task 4).
 #
 # Usage (needs a Docker CLI talking to a Linux-container daemon):
-#   bash poc4/python-runner/tests/runtime-lifecycle.sh <runtime-test-image> [prefix]
+#   bash python-runner/tests/runtime-lifecycle.sh <runtime-test-image> [prefix]
 #
 # Covers only the real uv/Python launch chain, in the production container shape
 # (UID/GID 10001, read-only rootfs, writable per-container /tmp like the Job's

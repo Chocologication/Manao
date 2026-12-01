@@ -36,16 +36,16 @@
 从仓库根目录执行，Maven 需在 PATH；前端只用 pnpm。
 
 ```powershell
-mvn -f poc4/backend/pom.xml '-Dtest=DeepSeekFimClientTest,CodeCompletionControllerTest,CodeCompletionSecurityTest' test
-pnpm -C poc4/frontend exec vitest run src/api/codeCompletionApi.test.ts src/features/editor/tabCompletion.test.ts src/components/files/EditorWorkspace.test.tsx
-pnpm -C poc4/frontend exec playwright test tests/e2e/ai-tab-completion.spec.ts --project=chromium --workers=1
-pnpm -C poc4/frontend build
-pnpm -C poc4/frontend test:boundary
+mvn -f backend/pom.xml '-Dtest=DeepSeekFimClientTest,CodeCompletionControllerTest,CodeCompletionSecurityTest' test
+pnpm -C frontend exec vitest run src/api/codeCompletionApi.test.ts src/features/editor/tabCompletion.test.ts src/components/files/EditorWorkspace.test.tsx
+pnpm -C frontend exec playwright test tests/e2e/ai-tab-completion.spec.ts --project=chromium --workers=1
+pnpm -C frontend build
+pnpm -C frontend test:boundary
 ```
 
 浏览器回归运行实际工作台与实际 Monaco/Monacopilot，使用 mock 构建中的合成固定响应。其他缓冲区默认空建议；fixture、延迟和失败分支仅存在于 mocks。回归后重新 build 生产包，避免把 mock dist 用于交付。真实 Java + DeepSeek 与云端发布按独立授权执行；回滚可移除后端 Key 停用请求，镜像回滚沿用既有前后端流程。
 
-2026-11-15 已按后续授权完成[真实联调与云端发布](evidence/2026-11-15-cloud.md)。真实环境复验使用 `pnpm -C poc4/frontend exec playwright test --config playwright.ai-tab-completion.config.ts`；通过私有环境输入 `MANAO_TAB_BASE_URL`、`MANAO_TAB_USERNAME`、`MANAO_TAB_PASSWORD`、`MANAO_TAB_PROJECT_ID` 和 `MANAO_TAB_PHASE`（`local` / `cloud`）。该配置不启动服务、不 mock、不自动重试，关闭 trace/录像/截图。source map 可用 `MANAO_TAB_SOURCE_MAP_ROOT` 指向同一候选镜像提取的 dist，证据输出使用 `MANAO_TAB_EVIDENCE_FILE`。
+2026-11-15 已按后续授权完成[真实联调与云端发布](evidence/2026-11-15-cloud.md)。真实环境复验使用 `pnpm -C frontend exec playwright test --config playwright.ai-tab-completion.config.ts`；通过私有环境输入 `MANAO_TAB_BASE_URL`、`MANAO_TAB_USERNAME`、`MANAO_TAB_PASSWORD`、`MANAO_TAB_PROJECT_ID` 和 `MANAO_TAB_PHASE`（`local` / `cloud`）。该配置不启动服务、不 mock、不自动重试，关闭 trace/录像/截图。source map 可用 `MANAO_TAB_SOURCE_MAP_ROOT` 指向同一候选镜像提取的 dist，证据输出使用 `MANAO_TAB_EVIDENCE_FILE`。
 
 ## 已知边界
 

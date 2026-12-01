@@ -3,7 +3,7 @@
 # Placeholder contract — every <ANGLE-BRACKET> value is filled at release time from
 # the private env file and the recorded image digests; NOTHING in this file is a
 # real secret, and applying it to manao-stage6b requires the user's explicit
-# authorization (poc4/deploy/ai-stage1/README.md section 5, step 3).
+# authorization (deploy/ai-stage1/README.md section 5, step 3).
 #
 # Security shape (mirrors the accepted runner/agent patterns):
 #   - replicas 1 with Recreate: the single-worker/no-overlap stage-one constraint.

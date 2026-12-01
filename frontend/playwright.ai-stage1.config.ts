@@ -33,7 +33,7 @@ if (!baseUrl) {
   throw new Error(
     '环境变量 MANAO_AI_ACCEPTANCE_BASE_URL 未设置：AI 第一阶段验收只允许访问为本次验收'
       + '专门准备的真实部署入口，请先运行 scripts/ai-stage1-bootstrap.mjs 并按 '
-      + 'poc4/deploy/ai-stage1/README.md 准备环境（后端 MANAO_AI_ENABLED=true + '
+      + 'deploy/ai-stage1/README.md 准备环境（后端 MANAO_AI_ENABLED=true + '
       + 'MANAO_AI_PROJECT_ID、前端 VITE_ENABLE_AI=true），再显式提供前端 URL。'
       + '本配置不会回退到任何本机地址或自动启动本地服务。',
   );

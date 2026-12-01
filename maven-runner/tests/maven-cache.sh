@@ -2,7 +2,7 @@
 # Seed/cache verification for the Maven runner image (maven-cache supplement plan).
 #
 # Usage (needs a Docker CLI talking to a Linux-container daemon):
-#   bash poc4/maven-runner/tests/maven-cache.sh <image> <exported-templates-dir> <mode>
+#   bash maven-runner/tests/maven-cache.sh <image> <exported-templates-dir> <mode>
 # Modes:
 #   seed      - plan C1 gate. The image must carry a non-empty read-only seed repository
 #               (/opt/manao-maven-seed) built from the exported real templates, and fresh
@@ -750,7 +750,7 @@ run_lifecycle() {
   else
     echo
     echo "SKIPPED: runtime-lifecycle delegation needs a runtime-test image (fixture classes);"
-    echo "         run it explicitly: bash poc4/maven-runner/tests/runtime-lifecycle.sh <runtime-test-image>"
+    echo "         run it explicitly: bash maven-runner/tests/runtime-lifecycle.sh <runtime-test-image>"
   fi
   echo
   echo "maven-cache lifecycle: $((PASS - pass_at_start)) passed, $((FAIL - fail_at_start)) failed"

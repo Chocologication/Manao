@@ -7,7 +7,7 @@
 #   $env:STAGE6_NAMESPACE = 'manao-stage6-test'
 #   $env:STAGE6_FAULT_TARGET = '<projectId>'
 #   $env:STAGE6_FAULT_EVIDENCE = 'D:\tmp\stage6-fault-evidence.json'
-#   powershell -NoProfile -File poc4/backend/scripts/inject-stage6-fault.ps1
+#   powershell -NoProfile -File backend/scripts/inject-stage6-fault.ps1
 
 $ErrorActionPreference = 'Stop'
 $fault = $env:STAGE6_FAULT

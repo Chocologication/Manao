@@ -106,7 +106,7 @@ authorized bytes through the backend only when assembling a model request; sessi
 history and `read_image` results keep references. `read_image({})` lists one bounded
 catalog page, `read_image({ cursor })` continues it, and `read_image({ attachmentId })`
 requests an original until its fixed upload-time deadline. Compaction never extends
-that deadline. See the [local implementation and acceptance evidence](../../docs/topics/ai-image-input/evidence/acceptance.md).
+that deadline. See the [local implementation and acceptance evidence](../docs/topics/ai-image-input/evidence/acceptance.md).
 
 The worker boots without the model fields (health/reconciliation), but every start is
 refused with a fixed `AI_WORKER_NOT_CONFIGURED` (HTTP 503) until all five model fields
