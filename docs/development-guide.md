@@ -50,6 +50,13 @@
 - 保留 PASS、FAILED、SKIPPED、WAIVED_BY_USER、NOT_RUN、NOT_REVERIFIED 等区别；旧测试数与耗时是日期明确的样本，不是当前分支重跑结果或性能保证。
 - 6A/6B 已按各自 MVP 范围关闭；完整 PTY/audit/stress/fault matrix 不因阶段关闭而获得 PASS。AI 各阶段及收尾修复的结论分别以所属记录为准，不能互相替代。
 
+### GitHub Actions 镜像构建
+
+- [`.github/workflows/build-images.yml`](../.github/workflows/build-images.yml) 仅支持手动 `workflow_dispatch` 触发，用于在本地完成对应模块测试后，于干净 Linux (`linux/amd64`) runner 上构建并推送镜像到 `chocologic/manao_images_repository`（tag 格式 `<tag_prefix>-<component>-<short_sha>`），并在 Job Summary 输出 `org.opencontainers.image.revision` 与 digest 引用。
+- 首版覆盖 5 个自包含镜像：`backend`、`frontend`（自动传入 `VITE_ENABLE_AI=true`）、`pi-worker`、`workspace-agent`、`node-runner`。依赖外部模板导出的 `maven-runner`、`python-runner` 暂不纳入该 workflow。
+- 推送镜像前需在仓库 Secrets 配置 `DOCKERHUB_USERNAME` 与 `DOCKERHUB_TOKEN`（最小权限为该镜像仓库写权限）；也可取消勾选 `push` 仅做构建校验。
+- 该 workflow 不运行后端/前端测试、也不接触集群或 kubeconfig；workflow 绿灯只代表镜像构建/推送成功，不替代本地测试、部署操作或用户验收。
+
 ## 清理
 
 - 区分本地产物清理与运行资源清理，前者不授权后者。先核对目标路径和归属，保留必要报告与未解决问题的最小诊断证据。

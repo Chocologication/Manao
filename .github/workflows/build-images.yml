@@ -1,0 +1,238 @@
+name: Build and Push Images
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag_prefix:
+        description: "镜像 tag 前缀，例如 ai-context 或 6b（最终格式：<prefix>-<component>-<short_sha>）"
+        required: true
+        type: string
+      build_backend:
+        description: "构建 backend 镜像"
+        required: false
+        default: false
+        type: boolean
+      build_frontend:
+        description: "构建 frontend 镜像（自动传入 VITE_ENABLE_AI=true）"
+        required: false
+        default: false
+        type: boolean
+      build_pi_worker:
+        description: "构建 pi-worker 镜像"
+        required: false
+        default: false
+        type: boolean
+      build_workspace_agent:
+        description: "构建 workspace-agent 镜像"
+        required: false
+        default: false
+        type: boolean
+      build_node_runner:
+        description: "构建 node-runner 镜像"
+        required: false
+        default: false
+        type: boolean
+      local_tests_verified:
+        description: "确认已在本地完成对应模块的测试验证（未勾选将拒绝执行）"
+        required: true
+        default: false
+        type: boolean
+      push:
+        description: "推送镜像到 Docker Hub（取消勾选则仅构建验证，不登录也不推送）"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+env:
+  IMAGE_REPO: chocologic/manao_images_repository
+
+jobs:
+  prepare:
+    name: Validate inputs and build matrix
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      short_sha: ${{ steps.plan.outputs.short_sha }}
+      tag_prefix: ${{ steps.plan.outputs.tag_prefix }}
+    steps:
+      - name: Validate inputs and compute build matrix
+        id: plan
+        shell: bash
+        env:
+          TAG_PREFIX: ${{ inputs.tag_prefix }}
+          LOCAL_TESTS_VERIFIED: ${{ inputs.local_tests_verified }}
+          BUILD_BACKEND: ${{ inputs.build_backend }}
+          BUILD_FRONTEND: ${{ inputs.build_frontend }}
+          BUILD_PI_WORKER: ${{ inputs.build_pi_worker }}
+          BUILD_WORKSPACE_AGENT: ${{ inputs.build_workspace_agent }}
+          BUILD_NODE_RUNNER: ${{ inputs.build_node_runner }}
+          FULL_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          if [[ "${LOCAL_TESTS_VERIFIED}" != "true" ]]; then
+            echo "::error::未勾选 local_tests_verified，拒绝触发构建。请先在本地完成对应模块测试后再手动触发。"
+            exit 1
+          fi
+
+          if [[ ! "${TAG_PREFIX}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$ ]]; then
+            echo "::error::tag_prefix 格式非法：仅允许字母、数字、点、下划线和连字符，且以字母或数字开头，长度不超过 64。"
+            exit 1
+          fi
+
+          SHORT_SHA="${FULL_SHA:0:7}"
+
+          MATRIX_JSON="$(python3 - <<'PY'
+          import json
+          import os
+          import sys
+
+          specs = [
+              (
+                  "BUILD_BACKEND",
+                  {
+                      "name": "backend",
+                      "context": "backend",
+                      "file": "backend/Dockerfile",
+                      "build_args": "",
+                  },
+              ),
+              (
+                  "BUILD_FRONTEND",
+                  {
+                      "name": "frontend",
+                      "context": "frontend",
+                      "file": "frontend/Dockerfile",
+                      "build_args": "VITE_ENABLE_AI=true",
+                  },
+              ),
+              (
+                  "BUILD_PI_WORKER",
+                  {
+                      "name": "pi-worker",
+                      "context": "pi-worker",
+                      "file": "pi-worker/Dockerfile",
+                      "build_args": "",
+                  },
+              ),
+              (
+                  "BUILD_WORKSPACE_AGENT",
+                  {
+                      "name": "workspace-agent",
+                      "context": "workspace-agent",
+                      "file": "workspace-agent/Dockerfile",
+                      "build_args": "",
+                  },
+              ),
+              (
+                  "BUILD_NODE_RUNNER",
+                  {
+                      "name": "node-runner",
+                      "context": ".",
+                      "file": "node-runner/Dockerfile",
+                      "build_args": "",
+                  },
+              ),
+          ]
+
+          selected = [spec for env_key, spec in specs if os.environ.get(env_key) == "true"]
+          if not selected:
+              print("::error::至少需要勾选一个待构建的组件镜像。", file=sys.stderr)
+              sys.exit(1)
+
+          print(json.dumps(selected, separators=(",", ":")))
+          PY
+          )"
+
+          {
+            echo "matrix=${MATRIX_JSON}"
+            echo "short_sha=${SHORT_SHA}"
+            echo "tag_prefix=${TAG_PREFIX}"
+          } >> "${GITHUB_OUTPUT}"
+
+  build:
+    name: Build ${{ matrix.name }}
+    needs: prepare
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.prepare.outputs.matrix) }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check Docker Hub credentials
+        if: ${{ inputs.push }}
+        shell: bash
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${DOCKERHUB_USERNAME}" || -z "${DOCKERHUB_TOKEN}" ]]; then
+            echo "::error::启用了 push，但仓库 Secrets 中缺少 DOCKERHUB_USERNAME 或 DOCKERHUB_TOKEN。"
+            exit 1
+          fi
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to Docker Hub
+        if: ${{ inputs.push }}
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push ${{ matrix.name }}
+        id: docker_build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          platforms: linux/amd64
+          push: ${{ inputs.push }}
+          tags: ${{ env.IMAGE_REPO }}:${{ needs.prepare.outputs.tag_prefix }}-${{ matrix.name }}-${{ needs.prepare.outputs.short_sha }}
+          build-args: ${{ matrix.build_args }}
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+      - name: Write job summary
+        shell: bash
+        env:
+          COMPONENT: ${{ matrix.name }}
+          PUSH_ENABLED: ${{ inputs.push }}
+          LOCAL_TESTS_VERIFIED: ${{ inputs.local_tests_verified }}
+          IMAGE_TAG: ${{ env.IMAGE_REPO }}:${{ needs.prepare.outputs.tag_prefix }}-${{ matrix.name }}-${{ needs.prepare.outputs.short_sha }}
+          IMAGE_DIGEST: ${{ steps.docker_build.outputs.digest }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "${PUSH_ENABLED}" == "true" ]]; then
+            MODE="push"
+            DIGEST_REF="${IMAGE_REPO}@${IMAGE_DIGEST}"
+          else
+            MODE="dry-run (no push)"
+            DIGEST_REF="N/A (push=false)"
+          fi
+
+          {
+            echo "### Image Build Result: \`${COMPONENT}\`"
+            echo ""
+            echo "| Field | Value |"
+            echo "| --- | --- |"
+            echo "| Component | \`${COMPONENT}\` |"
+            echo "| Mode | \`${MODE}\` |"
+            echo "| Platform | \`linux/amd64\` |"
+            echo "| Revision | \`${COMMIT_SHA}\` |"
+            echo "| Local Tests Verified | \`${LOCAL_TESTS_VERIFIED}\` |"
+            echo "| Tag | \`${IMAGE_TAG}\` |"
+            echo "| Digest Reference | \`${DIGEST_REF}\` |"
+          } >> "${GITHUB_STEP_SUMMARY}"
