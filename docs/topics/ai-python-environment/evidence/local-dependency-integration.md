@@ -6,7 +6,7 @@
 
 入口为真实 `AgentProjectTools.invoke`，经 `AgentPythonDependencyTools`、`PythonDependencyService`、`WorkspaceOperationService`、真实 JDBC stores 和独立 disposable MySQL schema，连接真实 workspace-agent `PythonDependencyEditor` / `PythonDependencyTransaction` / `WorkspaceFileService`。测试通过 URLClassLoader 加载该模块刚编译的类；transport bridge 只转换两侧 record，不伪造文件、journal 或 receipt。
 
-Resolver 执行镜像内 root-owned `/opt/manao-python/dependency_helper.py`，使用真实 uv 生成 `pytest==9.0.2` test 组的 TOML 和锁文件。镜像固定为 `sha256:89fce304654dd4a2cb1988c0ea89b9b4d29cfc51542e582661bf289d9f160810`，实际工具版本为 Python 3.13.15 / uv 0.11.6。fixture 为 [AgentPythonDependencyRealJournalIT.java](../../../../poc4/backend/src/test/java/com/manao/poc4/ai/AgentPythonDependencyRealJournalIT.java)。
+Resolver 执行镜像内 root-owned `/opt/manao-python/dependency_helper.py`，使用真实 uv 生成 `pytest==9.0.2` test 组的 TOML 和锁文件。镜像固定为 `sha256:89fce304654dd4a2cb1988c0ea89b9b4d29cfc51542e582661bf289d9f160810`，实际工具版本为 Python 3.13.15 / uv 0.11.6。fixture 为 [AgentPythonDependencyRealJournalIT.java](../../../../backend/src/test/java/com/manao/poc4/ai/AgentPythonDependencyRealJournalIT.java)。
 
 这次组合经过真实类和文件系统、Docker uv 与 MySQL；没有经过 HTTP/capability 层。Task 3 的签名 HTTP 协议验证为独立历史证据。本记录不证明真实 provider/model、worker、浏览器闭环或云部署。
 

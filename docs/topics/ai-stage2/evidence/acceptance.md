@@ -37,7 +37,7 @@ Tasks 1–5 均已实现、逐项审查修复并提交。最终整分支 `66b874
 | 4 | `186a634419f11c601c76532f2348c419b894f87a` | Pi 六工具/提示约束、浏览器真实结果和 Run 导航/只读边界 |
 | 5 | `559f998c8fa8287968b3504387f4917f4f52bdf9` | 固定 fixture、bootstrap、纯 verifier+只读 operator CLI、两项串行 E2E、发布清单/本记录与索引；两项 Important 已修复并复审通过 |
 
-Task 5 文件：`frontend/tests/fixtures/ai-stage2/` 固定测试和 seeded controller；`scripts/ai-stage2-bootstrap.mjs` 创建专用无 DB 项目并启动 R0；`scripts/ai-stage2-verify-ledger.mjs` 导出纯判定并提供只读 CLI；对应 `.test.mjs` 为反例；`playwright.ai-stage2.config.ts` 与 `tests/e2e/ai-stage2.spec.ts` 提供真实入口。package/tsconfig/.gitattributes 只接线；Stage 1 spec 仅补遗漏 type import。发布步骤在 [Stage 2 release README](../../../../poc4/deploy/ai-stage2/README.md)。
+Task 5 文件：`frontend/tests/fixtures/ai-stage2/` 固定测试和 seeded controller；`scripts/ai-stage2-bootstrap.mjs` 创建专用无 DB 项目并启动 R0；`scripts/ai-stage2-verify-ledger.mjs` 导出纯判定并提供只读 CLI；对应 `.test.mjs` 为反例；`playwright.ai-stage2.config.ts` 与 `tests/e2e/ai-stage2.spec.ts` 提供真实入口。package/tsconfig/.gitattributes 只接线；Stage 1 spec 仅补遗漏 type import。发布步骤在 [Stage 2 release README](../../../../deploy/ai-stage2/README.md)。
 
 ## 3. RED/GREEN 与整合验证
 
@@ -294,7 +294,7 @@ task=`3d9d9bdb-0995-45a5-9bab-113a2d821fc8`最终COMPLETED、failure=null、sett
 | 180次工具 / 20次build | `aa7f282`、`0f66834`；[预算记录](../../ai-task-budget/evidence/acceptance.md)及release JSON：72/72、独立Approved、worker构建/push/rollout、实际Pod两预算入口核对 | 已发布；总时长仍1800s，旧FAILED任务不自动恢复 |
 | 第七轮诊断verifier | `2f712e3`；保留完整排序JSON严格比较、原FAIL code/exit1，仅增加九字段安全差异投影和缺失active快照的null安全处理；原RED 96pass/2fail→106/106组合，修正RED 98pass/2fail→100/100 verifier，报告见归档 | 本轮最终独立Approved；`pnpm exec node --test scripts/ai-stage2-verify-ledger.test.mjs scripts/ai-stage2-tool-results.test.mjs` 108/108、0skip，两个mjs `node --check`及diff检查通过；无真实operator重跑 |
 
-最近一次已验证的backend为 `sha256:2472a61595c4a9b4f8b27ecf646dbd7f16788e9c935b0090c57f41ac907ba395`，worker为 `sha256:33c98b8a95d818d87f02638b64d0b93f69bc796d83802a233c5f964ca2e79a6b`；完整源码/Pod/回退对应关系由各自权威记录和[发布README](../../../../poc4/deploy/ai-stage2/README.md)拥有。本轮集群API只读复核因timeout/EOF未完成，未取得新Pod/预算快照，不把旧发布证据表述为本轮实时健康PASS。
+最近一次已验证的backend为 `sha256:2472a61595c4a9b4f8b27ecf646dbd7f16788e9c935b0090c57f41ac907ba395`，worker为 `sha256:33c98b8a95d818d87f02638b64d0b93f69bc796d83802a233c5f964ca2e79a6b`；完整源码/Pod/回退对应关系由各自权威记录和[发布README](../../../../deploy/ai-stage2/README.md)拥有。本轮集群API只读复核因timeout/EOF未完成，未取得新Pod/预算快照，不把旧发布证据表述为本轮实时健康PASS。
 
 三次后续operator和首次失败最小证据共16份已检查凭据后归档（源文件54,773字节；七份browser日志去掉14个行尾空格后为54,759字节，源/归档SHA256均见manifest）；旧trace、私有loader、重复构建context和审查副本不进入提交。本轮本地清理的逐文件清单、实际数量、保留边界和验证由[工作区整理记录](workspace-audit-20261018.md)拥有。§6及修复记录中先前审批拒绝是历史事实，本次用户重新明确授权清理，新增结果不改写当时状态。
 

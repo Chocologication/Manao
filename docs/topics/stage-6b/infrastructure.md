@@ -12,14 +12,14 @@ Updated: 2026-09-20. This document separates the accepted cloud environment from
 | Backend identity | `cluster` profile, in-cluster `manao-backend` ServiceAccount; one replica, Recreate strategy |
 | Platform database | MySQL 8.0.40 StatefulSet; `data-mysql-0`, 5 GiB, `nfs-storage` |
 | Project storage | 10 GiB RWX PVCs, `manao-poc4-delete`; accepted deletion checks cover PV and NFS directory removal |
-| Images | Digest-pinned application/agent/runner/initializer references in the [deployment baseline](../../../poc4/deploy/6b/README.md); MySQL version is tag-pinned |
+| Images | Digest-pinned application/agent/runner/initializer references in the [deployment baseline](../../../deploy/6b/README.md); MySQL version is tag-pinned |
 | Login | Absolute 24-hour lifetime from sign-in in the accepted deployment; browser token stays in memory, so reload/closing the page requires re-login |
 | Latest recorded health | 2026-09-20: master/node1/node2 Ready; frontend/backend/MySQL Ready; no local application/tunnel listeners needed for the cloud lifecycle |
 | Maintenance and cleanup | 2026-09-20: backend/MySQL each rebuilt once with data preserved; the test project, its four Runs and scoped resources/storage were removed; MySQL volume retained |
 | Image roll (repair round) | 2026-09-29: `manao-stage6b` backend/frontend rolled to the 2026-09-29 digests (workbench/log repair round; deploy README section 11.1); Flyway stayed at version 10, readiness and public entry verified — see the [Python acceptance record](../python-runtime/evidence/acceptance.md) section 6 |
 | Project-level MySQL observed | 2026-09-29: besides the platform `mysql` StatefulSet, per-project MySQL StatefulSets named `manao-mysql-<project-id>-*` exist for test projects — labels `manao.poc4/component=mysql`, `manao.poc4/project-id=…`, `app.kubernetes.io/managed-by=manao-poc4-backend`. These are backend-managed project resources (normal business state, cleaned with the owning project), NOT platform state; do not treat them as stray infrastructure |
 
-The exact build IDs, image digests and measured operations live in the [6B acceptance record](evidence/acceptance.md), sections 8–10. Use the [deployment README](../../../poc4/deploy/6b/README.md) for account setup, deploy order, maintenance and recovery; this page does not duplicate commands or maintain another version table.
+The exact build IDs, image digests and measured operations live in the [6B acceptance record](evidence/acceptance.md), sections 8–10. Use the [deployment README](../../../deploy/6b/README.md) for account setup, deploy order, maintenance and recovery; this page does not duplicate commands or maintain another version table.
 
 Cloud browser use has **no local Vite/backend, SSH or kubectl bridge dependency**. An operator's management connection is separate from the application's runtime identity. Do not load an administrator kubeconfig into the backend to compensate for a missing application permission.
 

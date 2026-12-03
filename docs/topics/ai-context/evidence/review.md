@@ -21,7 +21,7 @@
 
 ## 2. 最终验证与可复现命令
 
-[实施记录](acceptance.md)包含各轮有效RED、精确命令/计数/时间、旧代码导出适配及限制；[发布准备](../../../../poc4/deploy/ai-context/README.md)包含下一轮操作步骤。
+[实施记录](acceptance.md)包含各轮有效RED、精确命令/计数/时间、旧代码导出适配及限制；[发布准备](../../../../deploy/ai-context/README.md)包含下一轮操作步骤。
 
 - backend八套整合：163/163，0失败/错误/跳过，真实随机MySQL schema。
 - worker：整合初次119通过/1失败，定位精确deadline分类；稳定RED后`7a7976d`修复，最终121/121及build通过。

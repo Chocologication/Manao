@@ -26,13 +26,13 @@ Sign in -> Create project -> Open files -> Edit -> Explicitly save
 - Project deletion is delivered through the UI. It permanently reclaims project records and scoped resources; incomplete deletion must not report success and can be explicitly continued. Archive, undo and recoverable deletion are not delivered.
 - Terminal/PTY/audit implementation exists, but the cloud frontend disables the experimental terminal by default. The accepted MVP does not require the historical full terminal/stress/fault matrix.
 
-Implementation anchors: [Job command](../poc4/backend/src/main/java/com/manao/poc4/kubernetes/JobResourceFactory.java), [file operations](../poc4/backend/src/main/java/com/manao/poc4/workspace/WorkspaceOperationService.java), [deletion UI](../poc4/frontend/src/features/projects/DeleteProjectDialog.tsx), [cloud frontend build](../poc4/frontend/Dockerfile).
+Implementation anchors: [Job command](../backend/src/main/java/com/manao/poc4/kubernetes/JobResourceFactory.java), [file operations](../backend/src/main/java/com/manao/poc4/workspace/WorkspaceOperationService.java), [deletion UI](../frontend/src/features/projects/DeleteProjectDialog.tsx), [cloud frontend build](../frontend/Dockerfile).
 
 ## Stage Status and Evidence
 
 - **6A PASS:** user acceptance of the real MVP lifecycle on 2026-09-17; merged on 2026-09-18. [6A facts and evidence](topics/stage-6a/evidence/current-facts.md).
 - **6B PASS / closed:** cloud lifecycle, persistence and cleanup verified; version-documentation gap closed; user confirmed completion on 2026-09-20. Merged and pushed to `master` as `860cdda`. [6B acceptance](topics/stage-6b/evidence/acceptance.md), section 10.
-- Deployment and maintenance: [6B README](../poc4/deploy/6b/README.md). Stage summaries and next-work boundary: [Progress](what-we-have-done.md#next-work).
+- Deployment and maintenance: [6B README](../deploy/6b/README.md). Stage summaries and next-work boundary: [Progress](what-we-have-done.md#next-work).
 
 ## Not Delivered by This Acceptance
 

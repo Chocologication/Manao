@@ -1,6 +1,6 @@
 # AI 多会话与上下文切片：实施和验证记录
 
-日期：2026-10-19。分支`codex/ai-integration`，实现起点`cb0793c`。§2–6保留本地实施/发布准备证据；随后用户授权发布集群并继续计划，三镜像及V13已部署，真实模型/浏览器主链round3通过1/1，§7记录全部实际结果和两轮失败。Git push/merge、既有项目删除未执行。本记录拥有本切片证据；[设计](../specs/2026-10-19-ai-conversation-context-design.md)、[计划](../plans/2026-10-19-ai-conversation-context-implementation-plan.md)与[发布手册](../../../../poc4/deploy/ai-context/README.md)分别拥有接口、任务和操作步骤。
+日期：2026-10-19。分支`codex/ai-integration`，实现起点`cb0793c`。§2–6保留本地实施/发布准备证据；随后用户授权发布集群并继续计划，三镜像及V13已部署，真实模型/浏览器主链round3通过1/1，§7记录全部实际结果和两轮失败。Git push/merge、既有项目删除未执行。本记录拥有本切片证据；[设计](../specs/2026-10-19-ai-conversation-context-design.md)、[计划](../plans/2026-10-19-ai-conversation-context-implementation-plan.md)与[发布手册](../../../../deploy/ai-context/README.md)分别拥有接口、任务和操作步骤。
 
 ## 1. 交付与判定边界
 
@@ -148,7 +148,7 @@ if (historyBefore.size() != 13 || !historyBefore.equals(
 
 ### 7.1 实际发布、备份与迁移
 
-发布源码`666bfa10d7d852dfefe8115cf149ba44fcf86b26`，工作树当时clean。Context=`kubernetes-admin@learn`，namespace=`manao-stage6b`，三节点Ready。原backend/worker/frontend digest分别为`2472a61595c4a9b4f8b27ecf646dbd7f16788e9c935b0090c57f41ac907ba395`、`33c98b8a95d818d87f02638b64d0b93f69bc796d83802a233c5f964ca2e79a6b`、`6f803accccd627b9b565507068482e70d0c3c4175566d407d180923536a8e532`；repository均`chocologic/manao_images_repository`。新digest和tag由[发布手册](../../../../poc4/deploy/ai-context/README.md)§1记录。标准backend Dockerfile完整成功，go-offline418.6s、package21.6s；无fallback。worker/frontend标准构建及push成功，具体原始耗时未捕获，不推测。
+发布源码`666bfa10d7d852dfefe8115cf149ba44fcf86b26`，工作树当时clean。Context=`kubernetes-admin@learn`，namespace=`manao-stage6b`，三节点Ready。原backend/worker/frontend digest分别为`2472a61595c4a9b4f8b27ecf646dbd7f16788e9c935b0090c57f41ac907ba395`、`33c98b8a95d818d87f02638b64d0b93f69bc796d83802a233c5f964ca2e79a6b`、`6f803accccd627b9b565507068482e70d0c3c4175566d407d180923536a8e532`；repository均`chocologic/manao_images_repository`。新digest和tag由[发布手册](../../../../deploy/ai-context/README.md)§1记录。标准backend Dockerfile完整成功，go-offline418.6s、package21.6s；无fallback。worker/frontend标准构建及push成功，具体原始耗时未捕获，不推测。
 
 迁移前全局占用AgentTask0、活动Run0、FlywayV1–V12、项目5/任务25/工具616。`max_allowed_packet=67108864`。私有pre-V13 dump 3,445,056字节、SHA256=`d6701c5c5a24a59997a9067f2fa8daa183ce6042fa62ef0a2cf0b8b7f95e3c75`，路径`C:/Users/shili/AppData/Local/Temp/manao-ai-context-pre-v13-20261019.sql`，不入Git。恢复到唯一临时schema`manao_ctx_restore_20261019_bce3c07330dd`，核对项目5/任务25/工具616/history12后删除该schema；只清本轮恢复样本。dump为UTF8无BOM；完整敏感数据不进入证据附件。
 

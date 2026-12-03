@@ -116,17 +116,17 @@ LiteRT-LM 是本地推理层，有工具调用支持，但主要解决模型文�
 
 一个编程任务可能读写多次、构建多次、发起多个应用 Run，并中途等待用户确认。现有 Run 代表一次应用 Job，不能复用它承载整个 Agent 任务状态。拟新增的 AgentTask 及关联关系属于后续设计，不声明已经实现。
 
-Agent 在授权任务内“修复后发起新的 Run”，与基础设施自动重启失败应用不同；需要在新阶段明确这一授权和预算范围，同时保留现有服务型 Run 的时限、端口与项目数据规则。[RunService](../../poc4/backend/src/main/java/com/manao/poc4/run/RunService.java)当前执行 owner、revision、active Run、依赖 readiness 校验。
+Agent 在授权任务内“修复后发起新的 Run”，与基础设施自动重启失败应用不同；需要在新阶段明确这一授权和预算范围，同时保留现有服务型 Run 的时限、端口与项目数据规则。[RunService](../../backend/src/main/java/com/manao/poc4/run/RunService.java)当前执行 owner、revision、active Run、依赖 readiness 校验。
 
 ### 8.2 文件修改复用权威，执行重试不能只靠框架
 
-[WorkspaceController](../../poc4/backend/src/main/java/com/manao/poc4/workspace/WorkspaceController.java)和[WorkspaceOperationService](../../poc4/backend/src/main/java/com/manao/poc4/workspace/WorkspaceOperationService.java)已存在版本检查、PENDING、agent receipt 与提交/核对流程。但普通文件 API 和 Run 创建并非都接收调用者提供的稳定 operationId；新增 Agent 工具必须设计 task/toolCall 到现有操作的持久映射。不能假设调用一个现有 HTTP API 就获得 Agent 重放去重。
+[WorkspaceController](../../backend/src/main/java/com/manao/poc4/workspace/WorkspaceController.java)和[WorkspaceOperationService](../../backend/src/main/java/com/manao/poc4/workspace/WorkspaceOperationService.java)已存在版本检查、PENDING、agent receipt 与提交/核对流程。但普通文件 API 和 Run 创建并非都接收调用者提供的稳定 operationId；新增 Agent 工具必须设计 task/toolCall 到现有操作的持久映射。不能假设调用一个现有 HTTP API 就获得 Agent 重放去重。
 
 审批需绑定确切 task/project、工具及参数、必要的 revision；批准前后仍需服务端校验权限与版本。模型压缩历史、JSONL、LangGraph checkpoint 或 Workflow step 都不能替代实际文件、项目 DB 和远端命令的结果核对。
 
 ### 8.3 自由 Shell 与项目版本协议是最大设计接缝
 
-[TerminalSessionService](../../poc4/backend/src/main/java/com/manao/poc4/terminal/TerminalSessionService.java)只对 READY 项目的 RUNNING Run 提供终端，云前端默认关闭终端。Agent 在修改、构建甚至启动应用之前就需要命令执行能力，不能简单复用这个终端作为完整开发环境。
+[TerminalSessionService](../../backend/src/main/java/com/manao/poc4/terminal/TerminalSessionService.java)只对 READY 项目的 RUNNING Run 提供终端，云前端默认关闭终端。Agent 在修改、构建甚至启动应用之前就需要命令执行能力，不能简单复用这个终端作为完整开发环境。
 
 Shell 可通过重定向、脚本或构建工具改变源码。仅给 edit/write 加 revision 检查，再向 Shell 暴露可写 live PVC，会绕过现有协议。后续设计需要在以下两种方向中验证一个：
 
@@ -202,7 +202,7 @@ flowchart TD
 | 独立开发执行 Job（建议） | Java runner 镜像、源码 PVC、项目 Maven seed/cache | 新增命令状态、日志、退出核对和清理；每次命令存在容器调度开销，可在实际测量后决定是否改为任务常驻 Pod |
 | 扩展 workspace Pod | 已有项目文件服务 Pod 与源码挂载 | 增加 Maven sidecar 或扩充文件服务镜像，还需准备缓存与执行协议；改变已运行 Pod 通常涉及重建，构建负载与文件服务更耦合 |
 
-当前依据：workspace-agent 的[运行镜像](../../poc4/workspace-agent/Dockerfile)明确不含 Maven；[Java runner](../../poc4/maven-runner/Dockerfile)已含 JDK 17、Maven 3.9.9 和 `manao-maven`；[应用 Job 工厂](../../poc4/backend/src/main/java/com/manao/poc4/kubernetes/JobResourceFactory.java)有项目源码与 Maven 缓存挂载模式，但应用命令固定，不能当作现成通用 Shell。新增执行 Job 不与应用 Run 并发执行 Maven，保留项目缓存的单写者假设。
+当前依据：workspace-agent 的[运行镜像](../../workspace-agent/Dockerfile)明确不含 Maven；[Java runner](../../maven-runner/Dockerfile)已含 JDK 17、Maven 3.9.9 和 `manao-maven`；[应用 Job 工厂](../../backend/src/main/java/com/manao/poc4/kubernetes/JobResourceFactory.java)有项目源码与 Maven 缓存挂载模式，但应用命令固定，不能当作现成通用 Shell。新增执行 Job 不与应用 Run 并发执行 Maven，保留项目缓存的单写者假设。
 
 Pi 快照 `7d75a0e3` 的 SDK 接入使用 `ModelRuntime` 配置 provider/baseUrl/model 与运行时 API key，再传给 `createAgentSession`。禁用内置工具并使用明确工具 allowlist；自定义工具通过 Manao 的项目限定接口执行。Pi 会话和模型密钥不放入项目源码或用户代码容器，用户项目的可执行扩展不加载进控制进程。稳定 SDK 的会话持久化只负责对话继续，远端副作用仍由 Manao 的操作记录核对。以上为架构提案，尚未完成设计审阅或实现。
 

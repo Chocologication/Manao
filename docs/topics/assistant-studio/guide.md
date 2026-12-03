@@ -22,7 +22,7 @@
 
 类型检查、启用 AI 且关闭 mock 的生产构建、浏览器边界检查（36 项脚本测试及生产包）PASS；本次修改涉及文件的 lint 为 0 error / 5 条已有 Hook warning。浏览器首轮因未启用 AI 无法找到入口；启用后，新增测试因两个同名“新建会话”按钮定位歧义失败，限定对话区域并等待会话切换后通过。上述执行问题不记为一次全绿。
 
-从 `poc4/frontend` 复现：
+从 `frontend` 复现：
 
 ```powershell
 pnpm install --frozen-lockfile
@@ -49,7 +49,7 @@ pnpm test:boundary
 
 ## 本地演示
 
-在 `poc4/frontend` 目录运行：
+在 `frontend` 目录运行：
 
 ```powershell
 $env:VITE_ENABLE_AI = 'true'

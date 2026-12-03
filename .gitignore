@@ -47,8 +47,8 @@ build/
 /.npm-cache-tmp/
 /.agents/
 .playwright-mcp/
-/poc4/frontend/.playwright-cli/
-/poc4/frontend/project-request.txt
+/frontend/.playwright-cli/
+/frontend/project-request.txt
 /.zcodeignore
 /innovations
 /skills-lock.json

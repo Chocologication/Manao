@@ -50,10 +50,10 @@ Node 项目的 AI 构建根据服务端保存的模板选择 Node 镜像，使�
 
 ## 运行器配置
 
-运行器文件位于 `poc4/node-runner/`，从仓库根目录构建：
+运行器文件位于 `node-runner/`，从仓库根目录构建：
 
 ```sh
-docker build -f poc4/node-runner/Dockerfile -t manao-node-runner:local .
+docker build -f node-runner/Dockerfile -t manao-node-runner:local .
 ```
 
 镜像包含 Node 24.15.0、pnpm 10.33.0、预置依赖 store 和共享 Java Web supervisor。运行用户为 UID 1001，沿用现有 Job 的只读根文件系统、无 ServiceAccount token 和资源限制。
@@ -65,7 +65,7 @@ docker build -f poc4/node-runner/Dockerfile -t manao-node-runner:local .
 前端模板 mock 数据由实际后端资源生成：
 
 ```sh
-cd poc4/frontend
+cd frontend
 node scripts/sync-node-template-fixtures.mjs --check
 pnpm exec playwright test --config playwright.node-runtime.config.ts
 ```
@@ -73,7 +73,7 @@ pnpm exec playwright test --config playwright.node-runtime.config.ts
 运行器原生测试从仓库根目录执行，`MANAO_TEST_PNPM` 指向 pnpm 10.33.0 的 `pnpm.cjs`；可用 `MANAO_TEST_OUTPUT` 指定产物目录：
 
 ```sh
-node --test poc4/node-runner/runner.test.mjs
+node --test node-runner/runner.test.mjs
 ```
 
 原生测试会真实安装、编译、执行四种模板，并验证 HTTP、停止、非零退出、锁文件不一致和打包。它不替代 Linux 镜像与 Kubernetes 的部署验收。
