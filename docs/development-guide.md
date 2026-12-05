@@ -52,10 +52,40 @@
 
 ### GitHub Actions 镜像构建
 
-- [`.github/workflows/build-images.yml`](../.github/workflows/build-images.yml) 仅支持手动 `workflow_dispatch` 触发，用于在本地完成对应模块测试后，于干净 Linux (`linux/amd64`) runner 上构建并推送镜像到 `chocologic/manao_images_repository`（tag 格式 `<tag_prefix>-<component>-<short_sha>`），并在 Job Summary 输出 `org.opencontainers.image.revision` 与 digest 引用。
+- [`.github/workflows/build-images.yml`](../.github/workflows/build-images.yml) 支持手动 `workflow_dispatch` 触发，用于在本地完成对应模块测试后，于干净 Linux (`linux/amd64`) runner 上构建并推送镜像到 `chocologic/manao_images_repository`（tag 格式 `<tag_prefix>-<component>-<short_sha>`），并在 Job Summary 输出 `org.opencontainers.image.revision` 与 digest 引用。
 - 首版覆盖 5 个自包含镜像：`backend`、`frontend`（自动传入 `VITE_ENABLE_AI=true`）、`pi-worker`、`workspace-agent`、`node-runner`。依赖外部模板导出的 `maven-runner`、`python-runner` 暂不纳入该 workflow。
 - 推送镜像前需在仓库 Secrets 配置 `DOCKERHUB_USERNAME` 与 `DOCKERHUB_TOKEN`（最小权限为该镜像仓库写权限）；也可取消勾选 `push` 仅做构建校验。
 - 该 workflow 不运行后端/前端测试、也不接触集群或 kubeconfig；workflow 绿灯只代表镜像构建/推送成功，不替代本地测试、部署操作或用户验收。
+
+#### 通过 `gh` CLI 触发（供人工或 Agent 执行）
+
+   - **触发边界**：Agent 仅在本次任务明确授权构建镜像、且对应模块的本地测试已完成并通过后，才可使用 `gh` CLI 触发；未验证前不得传入
+   `local_tests_verified=true`。
+   - **前置核对**：触发前先确认当前环境 `gh` 已登录且具备 `workflow` 权限（`gh auth status`）；当 `push=true` 时可用 `gh secret list` 核对
+   `DOCKERHUB_USERNAME` 与 `DOCKERHUB_TOKEN` 已存在（不得在日志或文档中输出凭据明文）。
+   - **参数规则**：`tag_prefix` 仅允许字母、数字、`.`、`_`、`-`，必须以字母或数字开头、长度不超过 64，**禁止包含
+   `/`**。至少开启一个组件开关（`build_backend`、`build_frontend`、`build_pi_worker`、`build_workspace_agent`、`build_node_runner`）。
+   - **标准命令**：
+
+   ```bash
+   # 1. 触发指定分支与组件的构建（示例：构建并推送 backend 与 frontend）
+   gh workflow run build-images.yml \
+     --ref <branch> \
+     -f tag_prefix=<prefix> \
+     -f build_backend=true \
+     -f build_frontend=true \
+     -f local_tests_verified=true \
+     -f push=true
+
+   # 2. 查看最近运行记录并获取 run_id
+   gh run list --workflow=build-images.yml --limit 5
+
+   # 3. 实时跟踪构建直到结束；若失败则拉取失败日志
+   gh run watch <run_id>
+   gh run view <run_id> --log-failed
+
+ • 产物记录：构建完成后，从对应 GitHub Actions 页面的 Job Summary（或 docker buildx imagetools inspect）记录最终
+ chocologic/manao_images_repository@sha256:... digest 与 revision SHA，并按对应发布手册执行后续集群更新。
 
 ## 清理
 
