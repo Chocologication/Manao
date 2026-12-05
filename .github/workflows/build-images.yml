@@ -157,6 +157,7 @@ jobs:
     name: Build ${{ matrix.name }}
     needs: prepare
     runs-on: ubuntu-latest
+    environment: docker
     strategy:
       fail-fast: false
       matrix:
