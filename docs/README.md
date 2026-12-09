@@ -26,6 +26,7 @@
 
 | 专题 | 使用说明 | 设计与计划 | 验收入口 | 发布手册 |
 | --- | --- | --- | --- | --- |
+| [`team-management`](topics/team-management/)（团队功能，Issue #16） | — | [设计](topics/team-management/specs/2026-12-09-team-management-design.md)、[计划](topics/team-management/plans/2026-12-09-team-management.md) | — | — |
 | [`run-result-sharing`](topics/run-result-sharing/)（运行结果分享） | [使用说明](topics/run-result-sharing/guide.md) | [设计](topics/run-result-sharing/specs/2026-11-16-run-result-sharing-design.md)、[计划](topics/run-result-sharing/plans/2026-11-16-run-result-sharing.md) | [验收记录](topics/run-result-sharing/evidence/acceptance.md)、[云端发布](topics/run-result-sharing/evidence/cloud-2026-11-17.md)、[安全收据](topics/run-result-sharing/evidence/cloud-2026-11-17.json) | — |
 | [`ai-tab-completion`](topics/ai-tab-completion/)（AI Tab 补全） | [使用与配置](topics/ai-tab-completion/guide.md) | [设计](topics/ai-tab-completion/specs/2026-11-15-ai-tab-completion-design.md)、[计划](topics/ai-tab-completion/plans/2026-11-15-ai-tab-completion.md) | [分层验收](topics/ai-tab-completion/evidence/acceptance.md)、[真实联调与云端发布](topics/ai-tab-completion/evidence/2026-11-15-cloud.md) | — |
 | [`assistant-studio`](topics/assistant-studio/)（新版 AI 对话工作台） | [使用与配置](topics/assistant-studio/guide.md) | — | [PR 整合验收](topics/assistant-studio/evidence/2026-11-05-pr-integration.md)、[云端记录](topics/assistant-studio/evidence/cloud-20261112.md)、[HTTP UUID 修复](topics/assistant-studio/evidence/cloud-20261114-http-uuid.md)、[本地验收](topics/assistant-studio/evidence/2026-11-03.md) | — |
