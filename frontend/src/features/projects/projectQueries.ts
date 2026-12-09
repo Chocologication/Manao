@@ -10,13 +10,16 @@ import {
   projectBusyReadRetryDelay,
   retryProjectBusyRead,
 } from '../../api/projectBusyRetry';
-import { DEFAULT_PROJECT_LIMIT, type ProjectListResponse, type ProjectSummary } from '../../contracts/project';
+import { DEFAULT_PROJECT_LIMIT, type ProjectListResponse, type ProjectScope, type ProjectSummary } from '../../contracts/project';
+import { createTeamTaskProject } from '../../api/teamApi';
 
 import { ApiRequestError } from '../../api/ApiRequestError';
 import { authSession, workspaceBufferRegistry } from '../../app/appRuntime';
 
 export const projectKeys = {
   all: ['projects'] as const,
+  list: (scope: ProjectScope) => scope === 'personal'
+    ? ['projects'] as const : ['projects', 'list', scope] as const,
   detail: (projectId: string) => ['projects', projectId] as const,
 };
 
@@ -41,10 +44,10 @@ export function projectDetailRefetchInterval(
   return data?.state === 'CREATING' || data?.state === 'DELETING' ? 1000 : false;
 }
 
-export function useProjectsQuery() {
+export function useProjectsQuery(scope: ProjectScope = 'personal') {
   return useQuery({
-    queryKey: projectKeys.all,
-    queryFn: listProjects,
+    queryKey: projectKeys.list(scope),
+    queryFn: ({ signal }) => listProjects(scope === 'personal' ? undefined : scope, signal),
     retry: retryProjectBusyRead,
     retryDelay: projectBusyReadRetryDelay,
     refetchOnWindowFocus: false,
@@ -64,10 +67,12 @@ export function useProjectQuery(projectId: string) {
   });
 }
 
-export function useCreateProject() {
+export function useCreateProject(teamTask?: { teamId: string; taskId: string }) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: createProject,
+    mutationFn: (request: Parameters<typeof createProject>[0]) => teamTask
+      ? createTeamTaskProject(teamTask.teamId, teamTask.taskId, request)
+      : createProject(request),
     // This request's own session identity; a component ref would be overwritten
     // by the next request before a late response arrives.
     onMutate: () => ({ session: authSession.getSnapshot() }),
@@ -79,16 +84,21 @@ export function useCreateProject() {
       ) {
         return;
       }
-      queryClient.setQueryData<ProjectListResponse>(projectKeys.all, (current) => {
+      if (!teamTask) queryClient.setQueryData<ProjectListResponse>(projectKeys.all, (current) => {
         if (current === undefined) {
           return { items: [created], limit: DEFAULT_PROJECT_LIMIT };
         }
         if (current.items.some((item) => item.id === created.id)) {
           return current;
         }
-        return { ...current, items: [...current.items, created] };
+        return {
+          ...current,
+          items: [...current.items, created],
+          personalCount: current.personalCount === undefined ? undefined : current.personalCount + 1,
+        };
       });
       void queryClient.invalidateQueries({ queryKey: projectKeys.all });
+      if (teamTask) void queryClient.invalidateQueries({ queryKey: ['teams'] });
     },
   });
 }
@@ -111,22 +121,27 @@ export function useCheckProjectCreation() {
       ) {
         return;
       }
-      queryClient.setQueryData<ProjectListResponse>(projectKeys.all, (current) => {
+      if (!project.teamContext) queryClient.setQueryData<ProjectListResponse>(projectKeys.all, (current) => {
         if (current === undefined) {
           return { items: [project], limit: DEFAULT_PROJECT_LIMIT };
         }
         if (current.items.some((item) => item.id === project.id)) {
           return current;
         }
-        return { ...current, items: [...current.items, project] };
+        return {
+          ...current,
+          items: [...current.items, project],
+          personalCount: current.personalCount === undefined ? undefined : current.personalCount + 1,
+        };
       });
       void queryClient.invalidateQueries({ queryKey: projectKeys.all });
+      if (project.teamContext) void queryClient.invalidateQueries({ queryKey: ['teams'] });
     },
   });
 }
 
 /** No optimistic removal and no automatic DELETE retry: read the owner list after every attempt. */
-export function useDeleteProject() {
+export function useDeleteProject(scope: ProjectScope = 'personal') {
   const queryClient = useQueryClient();
   return useMutation({
     retry: false,
@@ -144,15 +159,16 @@ export function useDeleteProject() {
       if (token === null || token !== authSession.getAccessToken()) {
         throw new Error('Session changed. Sign in again to check the project.');
       }
-      await queryClient.cancelQueries({ queryKey: projectKeys.all, exact: true });
+      const listKey = projectKeys.list(scope);
+      await queryClient.cancelQueries({ queryKey: listKey, exact: true });
       let result: ProjectListResponse;
       try {
         result = await queryClient.fetchQuery({
-          queryKey: projectKeys.all,
+          queryKey: listKey,
           staleTime: 0,
           retry: false,
           queryFn: async () => {
-            const fresh = await listProjects();
+            const fresh = await listProjects(scope === 'personal' ? undefined : scope);
             if (token !== authSession.getAccessToken()) {
               throw new Error('Session changed');
             }
@@ -174,6 +190,14 @@ export function useDeleteProject() {
       await queryClient.cancelQueries(filters);
       queryClient.removeQueries(filters);
       workspaceBufferRegistry.disposeProject(projectId);
+      if (scope !== 'personal') {
+        void queryClient.invalidateQueries({ queryKey: ['teams'] });
+      }
+      void queryClient.invalidateQueries({
+        predicate: (query) => query.queryKey[0] === 'projects'
+          && (query.queryKey.length === 1 || query.queryKey[1] === 'list')
+          && (query.queryKey[2] ?? 'personal') !== scope,
+      });
     },
   });
 }

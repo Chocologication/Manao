@@ -10,7 +10,7 @@ import { useDirectoryTreeQuery } from '@/features/files/fileQueries';
 import { parseProjectDirectoryPath } from '@/features/files/pathPolicy';
 import { flattenRunHistoryPages, useRunHistoryQuery } from '@/features/runs/runQueries';
 import { templateRunDisplay } from '@/contracts/run';
-import { AppChrome } from './ProjectsPage';
+import { AppChrome } from '@/components/shell/AppChrome';
 
 export function ProjectOverview({ project }: { project: ProjectSummary }) {
   const base = `/projects/${encodeURIComponent(project.id)}`;

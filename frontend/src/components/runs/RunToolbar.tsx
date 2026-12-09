@@ -172,7 +172,7 @@ export function RunToolbar({
       : null;
   const loading = /正在核对|正在读取|正在.*加载|loading/i.test(statusText);
   const displayedStatus = run !== null && statusText === run.state
-    ? runStateLabels[run.state]
+    ? run.terminationReason === 'TEAM_DISBANDED' ? '团队清理已终止运行' : runStateLabels[run.state]
     : statusText === '已就绪' ? '可以运行' : statusText;
   const stopTitle = stopBlockedByAgent ? 'AI 任务正在管理应用，请先结束任务。'
     : stopWaiting ? '正在等待服务端确认' : '停止运行';

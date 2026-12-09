@@ -21,6 +21,7 @@ export type RunTerminationReason =
   | 'BUILD_SUCCEEDED'
   | 'BUILD_FAILED'
   | 'USER_STOPPED'
+  | 'TEAM_DISBANDED'
   | 'TIME_LIMIT_EXCEEDED'
   | 'STARTUP_TIME_LIMIT_EXCEEDED'
   | 'APPLICATION_EXITED'
@@ -217,7 +218,7 @@ const TERMINAL_REASONS: Record<
 > = {
   SUCCEEDED: ['BUILD_SUCCEEDED'],
   FAILED: ['BUILD_FAILED', 'START_FAILED', 'RECOVERY_FAILED', 'APPLICATION_EXITED'],
-  CANCELLED: ['USER_STOPPED'],
+  CANCELLED: ['USER_STOPPED', 'TEAM_DISBANDED'],
   TIMED_OUT: ['TIME_LIMIT_EXCEEDED', 'STARTUP_TIME_LIMIT_EXCEEDED'],
 };
 
@@ -324,6 +325,7 @@ function parseTerminationReason(value: unknown): RunTerminationReason | null {
     value !== 'BUILD_SUCCEEDED' &&
     value !== 'BUILD_FAILED' &&
     value !== 'USER_STOPPED' &&
+    value !== 'TEAM_DISBANDED' &&
     value !== 'TIME_LIMIT_EXCEEDED' &&
     value !== 'STARTUP_TIME_LIMIT_EXCEEDED' &&
     value !== 'APPLICATION_EXITED' &&

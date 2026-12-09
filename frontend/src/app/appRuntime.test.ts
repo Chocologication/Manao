@@ -1264,6 +1264,8 @@ function seedCleanupState(): TerminationArtifacts {
   seedDirtyWorkspace();
   queryClient.setQueryData(projectKeys.all, { items: [], limit: 8 });
   queryClient.setQueryData(projectKeys.detail(ALICE_SEED_PROJECT_ID), { id: ALICE_SEED_PROJECT_ID });
+  queryClient.setQueryData(['teams', 'my-invitations'], [{ id: 'alice-invitation' }]);
+  queryClient.setQueryData(['teams', 'detail', 'alice-team'], { team: { id: 'alice-team' } });
   seedUserScopedIds(ALICE_USER_ID);
   seedUserScopedIds(BOB_USER_ID);
   requestUnsavedDialog({

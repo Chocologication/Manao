@@ -29,6 +29,7 @@ import {
 } from './fileFixtures';
 import { runHandlers } from './runHandlers';
 import { studioHandlers } from './studioHandlers';
+import { createTeamHandlers, removeMockTeamProject, settleMockTeamCleanup, withMockTeamContext } from './teamHandlers';
 import { hasActiveRun, isRunScenario, setRunScenario } from './runState';
 import { terminalHandlers } from './terminalHandlers';
 import {
@@ -878,6 +879,7 @@ export const dependencyHandlers = [
 ];
 
 export const handlers = [
+  ...createTeamHandlers({ authorize, parseRuntimeFromBody }),
   ...studioHandlers,
   // Fixed completions exist only in the mock build and use synthetic buffers.
   http.post('/api/v1/projects/:projectId/code-completions', async ({ request, params }) => {
@@ -1077,8 +1079,16 @@ export const handlers = [
     if ('response' in auth) {
       return auth.response;
     }
+    const scope = new URL(request.url).searchParams.get('scope') ?? 'personal';
+    if (scope !== 'personal' && scope !== 'team' && scope !== 'all') {
+      return jsonError(422, VALIDATION_ERROR);
+    }
+    settleMockTeamCleanup();
+    const owned = listOwnedProjectSummaries(auth.user.id).map(withMockTeamContext);
+    const personal = owned.filter((project) => !project.teamContext);
     return HttpResponse.json({
-      items: listOwnedProjectSummaries(auth.user.id),
+      items: scope === 'all' ? owned : scope === 'personal' ? personal : owned.filter((project) => project.teamContext),
+      personalCount: personal.length,
       limit: DEFAULT_PROJECT_LIMIT,
     });
   }),
@@ -1124,7 +1134,7 @@ export const handlers = [
     if (project === null) {
       return jsonError(404, ENTRY_NOT_FOUND);
     }
-    return HttpResponse.json(project);
+    return HttpResponse.json(withMockTeamContext(project));
   }),
 
   http.delete('/api/v1/projects/:projectId', ({ request, params }) => {
@@ -1136,7 +1146,8 @@ export const handlers = [
     const code = project.state === 'CREATING' ? 'PROJECT_CREATING'
       : hasActiveRun(id) ? 'RUN_ALREADY_ACTIVE' : null;
     if (code) return jsonError(409, { code, message: 'Project is busy', traceId: 'mock-delete' });
-    removeOwnedProject(auth.user.id, id);
+    if (withMockTeamContext(project).teamContext) removeMockTeamProject(id);
+    else removeOwnedProject(auth.user.id, id);
     return new HttpResponse(null, { status: 204 });
   }),
 
@@ -1150,12 +1161,13 @@ export const handlers = [
     if (typeof id !== 'string' || id.length === 0) {
       return jsonError(403, FORBIDDEN);
     }
+    settleMockTeamCleanup();
     const project = readOwnedProjectSummary(auth.user.id, id);
     if (project === null) {
       // Same generic 403 for unknown and non-owned ids; do not leak existence.
       return jsonError(403, FORBIDDEN);
     }
-    return HttpResponse.json(project);
+    return HttpResponse.json(withMockTeamContext(project));
   }),
 
   http.get('/api/v1/projects/:projectId/files/tree', ({ request, params }) => {

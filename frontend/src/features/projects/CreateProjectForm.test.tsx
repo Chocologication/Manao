@@ -1,4 +1,6 @@
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { CreateProjectForm } from './CreateProjectForm';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -57,6 +59,29 @@ afterEach(async () => {
 });
 
 describe('CreateProjectForm port rows', () => {
+  it('keeps the team template locked while submitting a member-selected public port', async () => {
+    const user = userEvent.setup();
+    const bodies: PostBody[] = [];
+    server.use(http.post('/api/v1/teams/team-1/tasks/task-1/projects', async ({ request }) => {
+      bodies.push(await request.json() as PostBody);
+      return HttpResponse.json(createdSummary('team demo'), { status: 201 });
+    }));
+    await authenticateAsAlice();
+    render(<QueryClientProvider client={new QueryClient()}>
+      <CreateProjectForm locked={false} limitReached={false} lockedTemplateId="java-spring-boot-web"
+        teamTaskContext={{ teamId: 'team-1', taskId: 'task-1', taskTitle: 'Task' }} />
+    </QueryClientProvider>);
+    expect(screen.getByLabelText('Template')).toBeDisabled();
+    await user.type(screen.getByLabelText('Project name'), 'team demo');
+    await user.click(screen.getByLabelText('Public access'));
+    await user.type(screen.getByLabelText('Public port 1'), '30081');
+    await user.click(screen.getByRole('button', { name: 'Create project' }));
+    await waitFor(() => expect(bodies).toEqual([expect.objectContaining({
+      name: 'team demo', templateId: 'java-spring-boot-web', creationKey: expect.any(String),
+      publicPorts: [{ name: 'port-1', targetPort: 8080, publicPort: 30081 }],
+    })]));
+  });
+
   it('keeps the entered public port after conflict', async () => {
     const user = userEvent.setup();
     server.use(http.post('/api/v1/projects', () => HttpResponse.json({

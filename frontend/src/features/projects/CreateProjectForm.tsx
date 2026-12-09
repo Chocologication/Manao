@@ -4,12 +4,14 @@ import {
   RUNTIME_TEMPLATE_META,
   type CreateProjectRequest,
   type ProjectPublicPort,
+  type ProjectSummary,
   type RuntimeTemplateId,
 } from '../../contracts/project';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { InlineAlert } from '@/components/feedback/InlineAlert';
 import { useCheckProjectCreation, useCreateProject } from './projectQueries';
+import { authSession } from '../../app/appRuntime';
 import { ArrowLeft, ArrowRight, Check, Code2, Server, Settings2 } from 'lucide-react';
 
 const NAME_MAX = 64;
@@ -100,31 +102,40 @@ function isNetworkError(error: unknown): boolean {
   return error instanceof Error && /network request failed/i.test(error.message);
 }
 
+export type TeamTaskCreateContext = { teamId: string; taskId: string; taskTitle: string };
+
 export function CreateProjectForm({
   locked,
   limitReached,
   guided = false,
+  lockedTemplateId,
+  teamTaskContext,
+  onCreated,
 }: {
   locked: boolean;
   limitReached: boolean;
   guided?: boolean;
+  lockedTemplateId?: RuntimeTemplateId;
+  teamTaskContext?: TeamTaskCreateContext;
+  onCreated?: (project: ProjectSummary) => void;
 }) {
   const [step, setStep] = useState(0);
   const [advanced, setAdvanced] = useState(false);
-  const useSteps = guided && !advanced;
+  const useSteps = guided && !advanced && !lockedTemplateId;
   const [name, setName] = useState('');
-  const [template, setTemplate] = useState<RuntimeTemplateId>('java-console');
+  const [selectedTemplate, setTemplate] = useState<RuntimeTemplateId>('java-console');
+  const template = lockedTemplateId ?? selectedTemplate;
   const [mysql, setMysql] = useState(false);
   const [redis, setRedis] = useState(false);
   const [publicAccess, setPublicAccess] = useState(false);
-  const [portRows, setPortRows] = useState<PortRow[]>([newRow('java-console')]);
+  const [portRows, setPortRows] = useState<PortRow[]>(() => [newRow(template)]);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   // The key of the last unresolved attempt; a lost response keeps it so an explicit
   // retry continues the same creation instead of silently starting a new one.
   const [pendingKey, setPendingKey] = useState<string | null>(null);
   const [awaitingConfirmation, setAwaitingConfirmation] = useState(false);
-  const create = useCreateProject();
+  const create = useCreateProject(teamTaskContext);
   const check = useCheckProjectCreation();
 
   const trimmed = name.trim();
@@ -160,14 +171,17 @@ export function CreateProjectForm({
     };
     setError(null);
     setSuccess(null);
+    const session = authSession.getSnapshot();
     try {
-      await create.mutateAsync(request);
+      const project = await create.mutateAsync(request);
+      if (authSession.getSnapshot() !== session) return;
       setPendingKey(null);
       setAwaitingConfirmation(false);
       // The submitted original values stay visible in the result status; the inputs reset
       // so a second creation starts clean instead of resubmitting the same form.
       setName('');
       setSuccess(describeSubmitted(request));
+      onCreated?.(project);
     } catch (reason) {
       if (reason instanceof ApiRequestError) {
         if (reason.body?.code === 'PROJECT_LIMIT_REACHED') {
@@ -210,12 +224,15 @@ export function CreateProjectForm({
     }
     setError(null);
     setSuccess(null);
+    const session = authSession.getSnapshot();
     try {
       const project = await check.mutateAsync(pendingKey);
+      if (authSession.getSnapshot() !== session) return;
       setPendingKey(null);
       setAwaitingConfirmation(false);
       setName('');
       setSuccess(`Created ${project.name}`);
+      onCreated?.(project);
     } catch (reason) {
       if (reason instanceof ApiRequestError && reason.body?.code === 'ENTRY_NOT_FOUND') {
         setError(
@@ -232,6 +249,7 @@ export function CreateProjectForm({
   }
 
   function selectTemplate(next: RuntimeTemplateId): void {
+    if (lockedTemplateId) return;
     setTemplate(next);
     // Each web template owns its primary-port default (8080 Java, 8000 Python); switching
     // clears the previous template's rows instead of carrying stale inputs over.
@@ -250,7 +268,7 @@ export function CreateProjectForm({
 
   return (
     <div className="lab-create-form flex flex-col gap-2">
-      {guided && <div className="lab-creation-mode"><nav className="lab-create-steps" aria-label="创建项目步骤">{['项目名称', '运行模板', '资源配置'].map((label, index) => <button key={label} type="button" disabled={index > step || create.isPending || check.isPending || advanced} aria-current={!advanced && index === step ? 'step' : undefined} onClick={() => setStep(index)}><span>{index < step ? <Check size={14} /> : index + 1}</span>{label}</button>)}</nav><Button size="sm" variant="ghost" disabled={create.isPending || check.isPending} onClick={() => setAdvanced(!advanced)}>{advanced ? '分步配置' : '所有配置'}</Button></div>}
+      {guided && !lockedTemplateId && <div className="lab-creation-mode"><nav className="lab-create-steps" aria-label="创建项目步骤">{['项目名称', '运行模板', '资源配置'].map((label, index) => <button key={label} type="button" disabled={index > step || create.isPending || check.isPending || advanced} aria-current={!advanced && index === step ? 'step' : undefined} onClick={() => setStep(index)}><span>{index < step ? <Check size={14} /> : index + 1}</span>{label}</button>)}</nav><Button size="sm" variant="ghost" disabled={create.isPending || check.isPending} onClick={() => setAdvanced(!advanced)}>{advanced ? '分步配置' : '所有配置'}</Button></div>}
       <form className="lab-create-fields flex flex-wrap items-end gap-4" onSubmit={(event) => { if (useSteps && step < 2) { event.preventDefault(); if (nameValid) setStep(step + 1); } else { void onSubmit(event); } }}>
         {(!useSteps || step === 0) && <>
         <div className="w-80 max-w-full">
@@ -282,7 +300,7 @@ export function CreateProjectForm({
             aria-label="Template"
             className="h-9 w-full rounded-lg border border-input bg-background px-2 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-64 sm:h-8 sm:text-sm"
             value={template}
-            disabled={locked || limitReached || create.isPending}
+            disabled={Boolean(lockedTemplateId) || locked || limitReached || create.isPending}
             onChange={(event) => {
               selectTemplate(event.target.value as RuntimeTemplateId);
             }}
@@ -293,8 +311,9 @@ export function CreateProjectForm({
               </option>
             ))}
           </select>
+          {lockedTemplateId && <p className="mt-1 text-xs text-muted-foreground">由队长指定，不可修改</p>}
         </div>
-        {guided && <div className="lab-template-options">{TEMPLATES.map((entry) => <button key={entry.value} type="button" aria-pressed={template === entry.value} onClick={() => selectTemplate(entry.value)} disabled={locked || limitReached || create.isPending}>{RUNTIME_TEMPLATE_META[entry.value].web ? <Server size={21} /> : <Code2 size={21} />}<strong>{entry.label}</strong><span>{RUNTIME_TEMPLATE_META[entry.value].web ? 'Web 服务' : '命令行程序'}</span></button>)}</div>}
+        {guided && !lockedTemplateId && <div className="lab-template-options">{TEMPLATES.map((entry) => <button key={entry.value} type="button" aria-pressed={template === entry.value} onClick={() => selectTemplate(entry.value)} disabled={locked || limitReached || create.isPending}>{RUNTIME_TEMPLATE_META[entry.value].web ? <Server size={21} /> : <Code2 size={21} />}<strong>{entry.label}</strong><span>{RUNTIME_TEMPLATE_META[entry.value].web ? 'Web 服务' : '命令行程序'}</span></button>)}</div>}
         </>}
         {(!useSteps || step === 2) && <>
         {guided && <div className="lab-create-summary"><Settings2 size={17} /><strong>{trimmed}</strong><span>{RUNTIME_TEMPLATE_META[template].label}</span></div>}

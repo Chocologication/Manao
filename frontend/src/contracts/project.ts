@@ -1,6 +1,14 @@
 export const DEFAULT_PROJECT_LIMIT = 8;
 
 export type ProjectState = 'CREATING' | 'READY' | 'FAILED' | 'DELETING';
+export type ProjectScope = 'personal' | 'team' | 'all';
+
+export type ProjectTeamContext = {
+  teamId: string;
+  teamName: string;
+  teamTaskId: string;
+  teamTaskTitle: string;
+};
 
 export type RuntimeTemplateId =
   | 'java-console'
@@ -85,8 +93,9 @@ export type ProjectSummary = {
   endpointState?: ProjectEndpointState;
   dependencies?: ProjectDependenciesState;
   endpoints?: ProjectEndpoint[];
+  teamContext?: ProjectTeamContext;
 };
-export type ProjectListResponse = { items: ProjectSummary[]; limit: number };
+export type ProjectListResponse = { items: ProjectSummary[]; limit: number; personalCount?: number };
 
 /**
  * Wire body of POST /api/v1/projects. The template fields are optional so the legacy

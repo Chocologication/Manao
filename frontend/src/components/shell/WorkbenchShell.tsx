@@ -3,6 +3,7 @@ import { ArrowLeft, Bot, FileCode, LogOut, Package, Play, SquareTerminal, PanelL
 import { Brand } from '@/components/ui/Brand';
 import { ActivityCenter } from './ActivityCenter';
 import { AccountPanel } from './AccountPanel';
+import { TeamTaskDrawer } from './TeamTaskDrawer';
 import { RunInsights } from '@/components/runs/RunInsights';
 import { RUNTIME_TEMPLATE_META } from '@/contracts/project';
 import { WorkbenchCommands } from './WorkbenchCommands';
@@ -123,6 +124,7 @@ function authorityErrorMessage(error: unknown): string {
 }
 
 export function WorkbenchShell({ project }: { project: ProjectSummary }) {
+  const [teamTaskOpen, setTeamTaskOpen] = useState(false);
   const location = useLocation();
   const layout = useWorkbenchPreferences();
   const [activePanel, setActivePanel] = useState<WorkbenchPanel>(() => new URLSearchParams(location.search).get('panel') === 'run' ? 'run' : 'file');
@@ -639,6 +641,12 @@ export function WorkbenchShell({ project }: { project: ProjectSummary }) {
         <Button ref={insightsToggleRef} variant="ghost" size="icon" aria-label={aiMode ? '切换对话历史' : '显示或隐藏运行概况'} title={aiMode ? '对话历史' : '运行概况'} aria-expanded={insightsVisible} onClick={toggleInsights}><PanelRight /></Button>
         <WorkbenchCommands python={pythonWorkbench} insightsLabel={aiMode ? '对话历史' : undefined} onSelectPanel={setActivePanel} onToggleFiles={toggleFiles} onToggleInsights={toggleInsights} />
         <ActivityCenter key={`${userId}:${project.id}`} projectId={project.id} userId={userId} onOpenRuns={() => setActivePanel('run')} />
+        {project.teamContext && (
+          <Button variant="ghost" aria-haspopup="dialog" aria-expanded={teamTaskOpen}
+            aria-label="任务要求与团队资料" title="任务要求与团队资料" onClick={() => setTeamTaskOpen(true)}>
+            <FileCode /><span className="hidden xl:inline">任务资料</span>
+          </Button>
+        )}
         <AccountPanel compact onLogout={handleLogoutClick} />
         <Button
           type="button"
@@ -651,6 +659,9 @@ export function WorkbenchShell({ project }: { project: ProjectSummary }) {
           <LogOut />
         </Button>
       </header>
+      {teamTaskOpen && project.teamContext && (
+        <TeamTaskDrawer context={project.teamContext} onClose={() => setTeamTaskOpen(false)} />
+      )}
       {unconfirmedOperationId !== null ? (
         <div className="border-b bg-background px-4 py-2">
           <PythonDependencyRecovery

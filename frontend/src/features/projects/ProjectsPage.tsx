@@ -1,17 +1,15 @@
+import { AppChrome } from '@/components/shell/AppChrome';
 import { DEFAULT_PROJECT_LIMIT } from '../../contracts/project';
-import { LogOut, Plus, Search, FolderCode, Layers, CircleCheck, CircleAlert, X, LayoutGrid, List, Star } from 'lucide-react';
-import { Brand } from '@/components/ui/Brand';
-import { useRef, useState, type ReactNode } from 'react';
+import { Plus, Search, FolderCode, Layers, CircleCheck, CircleAlert, X, LayoutGrid, List, Star } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
-import type { ProjectSummary } from '../../contracts/project';
+import type { ProjectScope, ProjectSummary } from '../../contracts/project';
 import { ApiRequestError } from '../../api/ApiRequestError';
 import { DeleteProjectDialog } from './DeleteProjectDialog';
-import { logout } from '../../app/appRuntime';
 import { Button } from '@/components/ui/button';
 import { InlineAlert } from '@/components/feedback/InlineAlert';
 import { LoadingState } from '@/components/feedback/LoadingState';
-import { AccountPanel } from '@/components/shell/AccountPanel';
 import { CreateProjectForm } from './CreateProjectForm';
 import { ProjectCard } from './ProjectCard';
 import { ProjectLatestRun } from './ProjectLatestRun';
@@ -24,46 +22,6 @@ gsap.registerPlugin(useGSAP);
 
 function isNetworkError(error: unknown): boolean {
   return error instanceof Error && /network request failed/i.test(error.message);
-}
-
-export function AppChrome({ title, children }: { title: string; children: ReactNode }) {
-  const root = useRef<HTMLDivElement>(null);
-  const reducedMotion = useReducedMotion();
-  useGSAP(() => {
-    if (reducedMotion) return;
-    const media = gsap.matchMedia();
-    media.add('(prefers-reduced-motion: no-preference)', () => {
-      gsap.fromTo('.lab-page-heading, .lab-console-intro, .lab-summary-strip',
-        { opacity: 0, y: 18 },
-        { opacity: 1, y: 0, duration: 0.55, stagger: 0.08, ease: 'power3.out' });
-    });
-    return () => media.revert();
-  }, { scope: root, dependencies: [reducedMotion], revertOnUpdate: true });
-
-  return (
-    <div ref={root} className="lab-console flex min-h-full flex-col bg-background text-foreground">
-      <header className="lab-app-header">
-        <Brand />
-        <span className="lab-header-section">项目管理</span>
-        <div className="lab-user"><AccountPanel onLogout={logout} />
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label="退出登录"
-          title="退出登录"
-          onClick={() => logout()}
-        >
-          <LogOut />
-        </Button>
-        </div>
-      </header>
-      <main className="lab-console-main">
-        <div className="lab-page-heading"><p className="lab-eyebrow">项目列表</p><h1>{title === 'Projects' ? '我的项目' : title}</h1></div>
-        {children}
-      </main>
-    </div>
-  );
 }
 
 function deletionErrorMessage(error: unknown): string {
@@ -84,8 +42,9 @@ function deletionErrorMessage(error: unknown): string {
 export function ProjectsPage() {
   const gridRef = useRef<HTMLUListElement>(null);
   const reducedMotion = useReducedMotion();
-  const query = useProjectsQuery();
-  const deletion = useDeleteProject();
+  const [scope, setScope] = useState<ProjectScope>('personal');
+  const query = useProjectsQuery(scope);
+  const deletion = useDeleteProject(scope);
   const [selected, setSelected] = useState<ProjectSummary | null>(null);
   const [feedback, setFeedback] = useState<{ error: boolean; message: string } | null>(null);
   const [search, setSearch] = useState('');
@@ -111,7 +70,8 @@ export function ProjectsPage() {
   const listReady = query.data !== undefined;
   const limit = query.data?.limit ?? DEFAULT_PROJECT_LIMIT;
   const items = query.data?.items ?? [];
-  const atLimit = listReady && items.length >= limit;
+  const personalCount = query.data?.personalCount ?? items.length;
+  const atLimit = listReady && personalCount >= limit;
   const formLocked = !listReady || query.isError;
   const filteredItems = items.filter((project) =>
     `${project.name} ${project.id}`.toLowerCase().includes(search.trim().toLowerCase()) &&
@@ -141,12 +101,20 @@ export function ProjectsPage() {
     <AppChrome title="Projects">
       <div className="lab-console-intro"><p>创建和管理 Java、Python、JavaScript / TypeScript 项目，选择项目后进入工作台。</p><Button onClick={() => setCreateOpen(!createOpen)} aria-expanded={createOpen}><Plus />新建项目</Button></div>
       <div className="lab-summary-strip">
-        <div><Layers /><span>项目总数<strong>{items.length}<small> / {limit}</small></strong></span></div>
+        <div><Layers /><span>个人项目数<strong>{personalCount}<small> / {limit}</small></strong></span></div>
         <div><CircleCheck /><span>就绪项目<strong>{items.filter((p) => p.state === 'READY').length}</strong></span></div>
         <div title="包含状态异常和尚未完成删除的项目"><CircleAlert /><span>异常 / 删除中<strong>{items.filter((p) => p.state === 'FAILED' || p.state === 'DELETING').length}</strong></span></div>
         <div className="lab-summary-note"><span className="lab-eyebrow">支持的运行环境</span><strong>Java <span>/</span> Python <span>/</span> Node.js</strong></div>
       </div>
       <section className="lab-create-region" hidden={!createOpen}><div className="lab-section-heading"><h2>创建项目</h2><Button variant="ghost" size="icon" title="收起创建表单" aria-label="收起创建表单" onClick={() => setCreateOpen(false)}><X /></Button></div><CreateProjectForm guided locked={formLocked} limitReached={atLimit} /></section>
+      <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="项目范围">
+        {(['personal', 'team', 'all'] as const).map((value) => (
+          <Button key={value} type="button" variant={scope === value ? 'default' : 'outline'}
+            aria-pressed={scope === value} disabled={deletion.isPending} onClick={() => setScope(value)}>
+            {{ personal: '个人项目', team: '团队项目', all: '全部' }[value]}
+          </Button>
+        ))}
+      </div>
       <div className="lab-project-toolbar"><label className="lab-search"><Search size={17} /><input aria-label="搜索项目" placeholder="搜索项目名称或编号…" value={search} onChange={(e) => setSearch(e.target.value)} /></label><select aria-label="筛选项目状态" value={stateFilter} onChange={(e) => setStateFilter(e.target.value)}><option value="ALL">全部状态</option><option value="READY">就绪项目</option><option value="CREATING">创建中</option><option value="FAILED">失败</option><option value="DELETING">删除中</option></select><span>{filteredItems.length} 个项目</span></div>
       <div className="lab-project-view-toolbar"><label>排序<select aria-label="项目排序" value={preferences.sort} onChange={(event) => updatePreferences({ sort: event.target.value as ProjectSort })}><option value="newest">创建时间：最新优先</option><option value="oldest">创建时间：最早优先</option><option value="name">项目名称</option><option value="visited">最近访问</option></select></label><Button variant="ghost" size="icon" aria-label="只看收藏" title="只看收藏" aria-pressed={favoritesOnly} onClick={() => setFavoritesOnly(!favoritesOnly)}><Star fill={favoritesOnly ? 'currentColor' : 'none'} /></Button><div role="group" aria-label="项目视图"><Button variant="ghost" size="icon" aria-label="网格视图" title="网格视图" aria-pressed={preferences.view === 'grid'} onClick={() => updatePreferences({ view: 'grid' })}><LayoutGrid /></Button><Button variant="ghost" size="icon" aria-label="列表视图" title="列表视图" aria-pressed={preferences.view === 'list'} onClick={() => updatePreferences({ view: 'list' })}><List /></Button></div></div>
       {feedback ? (feedback.error
@@ -172,7 +140,11 @@ export function ProjectsPage() {
         </div>
       ) : null}
       {query.data && query.data.items.length === 0 ? (
-        <div className="lab-empty"><FolderCode size={40} /><h2>还没有项目</h2><p>创建 Java、Python、JavaScript 或 TypeScript 项目。</p><Button onClick={() => setCreateOpen(true)}><Plus />新建项目</Button></div>
+        <div className="lab-empty"><FolderCode size={40} />
+          <h2>{scope === 'team' ? '还没有团队项目' : '还没有项目'}</h2>
+          {scope === 'team' ? <p>打开团队任务即可创建自己的团队项目。</p>
+            : <><p>创建 Java、Python、JavaScript 或 TypeScript 项目。</p><Button onClick={() => setCreateOpen(true)}><Plus />新建项目</Button></>}
+        </div>
       ) : null}
       {query.data && query.data.items.length > 0 ? (
         <ul ref={gridRef} className="lab-project-grid" data-view={preferences.view}>

@@ -125,6 +125,20 @@ describe('run identifiers', () => {
   });
 });
 
+describe('team disband termination', () => {
+  it('accepts a cancelled run stopped by team disband', () => {
+    const run = { ...VALID_BY_STATE.CANCELLED, terminationReason: 'TEAM_DISBANDED' };
+    expect(parseRunSummary(run)).toEqual(run);
+  });
+
+  it('rejects a team disband termination on a failed run', () => {
+    expect(() => parseRunSummary({
+      ...VALID_BY_STATE.FAILED,
+      terminationReason: 'TEAM_DISBANDED',
+    })).toThrow('Invalid run response');
+  });
+});
+
 describe('run summary states', () => {
   it.each(Object.keys(VALID_BY_STATE) as RunState[])('parses %s', (state) => {
     expect(parseRunSummary(VALID_BY_STATE[state])).toEqual(VALID_BY_STATE[state]);

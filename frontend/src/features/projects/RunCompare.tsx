@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { InlineAlert } from '@/components/feedback/InlineAlert';
 import { LoadingState } from '@/components/feedback/LoadingState';
 import { runStateLabels, formatLabDate } from '@/components/ui/labPresentation';
-import { AppChrome } from './ProjectsPage';
+import { AppChrome } from '@/components/shell/AppChrome';
 import { useRunLogEvidence } from '@/features/logs/useRunLogEvidence';
 import { compareLogWindows, errorSummaryFromLog } from './runComparison';
 
@@ -47,7 +47,9 @@ export function RunCompare({ project }: { project: ProjectSummary }) {
     ['Workspace revision', left.requestedWorkspaceRevision, right.requestedWorkspaceRevision],
     ['开始时间', left.startedAt ? formatLabDate(left.startedAt) : '—', right.startedAt ? formatLabDate(right.startedAt) : '—'],
     ['结束时间', left.finishedAt ? formatLabDate(left.finishedAt) : '—', right.finishedAt ? formatLabDate(right.finishedAt) : '—'],
-    ['终止原因', left.terminationReason ?? '—', right.terminationReason ?? '—'],
+    ['终止原因',
+      left.terminationReason === 'TEAM_DISBANDED' ? '团队清理已终止运行' : left.terminationReason ?? '—',
+      right.terminationReason === 'TEAM_DISBANDED' ? '团队清理已终止运行' : right.terminationReason ?? '—'],
     ['执行命令', left.policy.command, right.policy.command],
     ['最后日志序号', left.lastLogSeq === null ? '—' : `#${left.lastLogSeq}`, right.lastLogSeq === null ? '—' : `#${right.lastLogSeq}`],
     ['日志截断', left.logTruncated ? '是' : '否', right.logTruncated ? '是' : '否'],

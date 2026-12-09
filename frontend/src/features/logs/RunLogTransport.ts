@@ -43,6 +43,9 @@ export type RunLogTransportOptions = {
   coordinator?: RunStateCoordinator;
   connectionRegistry?: ConnectionRegistry;
   createTicket?: (projectId: string, runId: RunId, signal?: AbortSignal) => Promise<LogTicketResponse>;
+  /** Overrides the personal project cache updates for a scoped log stream. */
+  onRunState?: (run: RunSummary) => void;
+  onAccessDenied?: () => void;
   /** Snapshot captured when a connection attempt starts; defaults to the live session. */
   getAuthSnapshot?: () => AuthSnapshot;
   /** Session revocation signal; only a still-current snapshot is cleared. */
@@ -183,8 +186,8 @@ export class RunLogTransport {
   readonly projectId: string;
   readonly runId: RunId;
   private readonly store: RunLogStore;
-  private readonly queryClient: QueryClient;
-  private readonly coordinator: RunStateCoordinator | undefined;
+  private readonly onRunState: (run: RunSummary) => void;
+  private readonly onAccessDenied: (() => void) | undefined;
   private readonly createTicket: (
     projectId: string,
     runId: RunId,
@@ -220,8 +223,10 @@ export class RunLogTransport {
     this.projectId = options.projectId;
     this.runId = options.runId;
     this.store = options.store;
-    this.queryClient = options.queryClient ?? appQueryClient;
-    this.coordinator = options.coordinator;
+    const queryClient = options.queryClient ?? appQueryClient;
+    this.onRunState = options.onRunState ??
+      ((run) => applyValidatedRunStateFrame(queryClient, this.projectId, run, options.coordinator));
+    this.onAccessDenied = options.onAccessDenied;
     this.createTicket = options.createTicket ?? createLogTicket;
     this.getAuthSnapshot = options.getAuthSnapshot ?? (() => authSession.getSnapshot());
     this.onSessionRevoked = options.onSessionRevoked ?? handleSessionRevoked;
@@ -355,7 +360,7 @@ export class RunLogTransport {
         return;
       }
       if (isNonRetryableTicketError(error)) {
-        this.fail(ticketErrorCode(error));
+        this.fail(ticketErrorCode(error), true);
         return;
       }
       this.reconnect();
@@ -434,7 +439,7 @@ export class RunLogTransport {
       if (decision.run.id !== this.runId) {
         return;
       }
-      applyValidatedRunStateFrame(this.queryClient, this.projectId, decision.run, this.coordinator);
+      this.onRunState(decision.run);
       return;
     }
     this.store.applyReplay(decision.chunks, decision.window);
@@ -524,7 +529,7 @@ export class RunLogTransport {
     }, delay);
   }
 
-  private fail(code: string): void {
+  private fail(code: string, accessDenied = code === 'FORBIDDEN'): void {
     this.running = false;
     this.generation += 1;
     this.clearTimers();
@@ -532,6 +537,7 @@ export class RunLogTransport {
     this.clearSocket();
     this.store.setError(code);
     this.store.setConnection('failed');
+    if (accessDenied) this.onAccessDenied?.();
   }
 
   private armWatchdog(generation: number): void {

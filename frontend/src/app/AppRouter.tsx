@@ -12,6 +12,10 @@ import { ProjectRoutePage } from '../features/projects/ProjectRoutePage';
 import { ProjectsPage } from '../features/projects/ProjectsPage';
 import { PublicRunSharePage } from '../features/shares/PublicRunSharePage';
 import { MyRunSharesPage } from '../features/shares/MyRunSharesPage';
+import { TeamsPage } from '../features/teams/TeamsPage';
+import { TeamDetailPage } from '../features/teams/TeamDetailPage';
+import { TeamTaskDetailPage } from '../features/teams/TeamTaskDetailPage';
+import { TeamMemberProjectStatusPage } from '../features/teams/TeamMemberProjectStatusPage';
 
 const router = createBrowserRouter([
   {
@@ -44,6 +48,16 @@ const router = createBrowserRouter([
           { path: ':projectId', element: <ProjectRoutePage /> },
           { path: ':projectId/overview', element: <ProjectRoutePage /> },
           { path: ':projectId/compare', element: <ProjectRoutePage /> },
+        ],
+      },
+      {
+        path: '/teams',
+        element: <RequireAuth />,
+        children: [
+          { index: true, element: <TeamsPage /> },
+          { path: ':teamId', element: <TeamDetailPage /> },
+          { path: ':teamId/tasks/:taskId', element: <TeamTaskDetailPage /> },
+          { path: ':teamId/tasks/:taskId/projects/:projectId/status', element: <TeamMemberProjectStatusPage /> },
         ],
       },
       {

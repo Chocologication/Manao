@@ -26,7 +26,7 @@ import {
 } from '@/features/editor/unsavedChangesGuard';
 import { useWorkspaceSession } from '@/features/editor/workspaceSession';
 import { useAuth } from '../auth/AuthProvider';
-import { AppChrome } from './ProjectsPage';
+import { AppChrome } from '@/components/shell/AppChrome';
 import { useProjectQuery } from './projectQueries';
 import { markProjectVisited } from './projectPreferences';
 

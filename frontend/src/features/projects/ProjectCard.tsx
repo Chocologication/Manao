@@ -44,6 +44,11 @@ export function ProjectCard({ project, onDelete, deleting = false, deleteDisable
           <h2 id={titleId} className="truncate text-base font-medium">
             {project.name}
           </h2>
+          {project.teamContext && (
+            <p className="mt-1 inline-flex max-w-full break-words rounded-md bg-accent px-2 py-0.5 text-xs text-accent-foreground">
+              {project.teamContext.teamName} · {project.teamContext.teamTaskTitle}
+            </p>
+          )}
           <p className="lab-project-state" data-state={project.state}>
             <span />{{ READY: '已就绪', CREATING: '正在创建', FAILED: '项目异常', DELETING: '正在删除' }[project.state] ?? project.state}
           </p>

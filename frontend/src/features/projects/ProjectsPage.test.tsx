@@ -151,6 +151,35 @@ describe('projectKeys and polling', () => {
 });
 
 describe('ProjectsPage', () => {
+  it('keeps the personal quota independent of team and combined project counts', async () => {
+    const user = userEvent.setup();
+    const personal = readyProject({ id: 'prj-personal', name: 'Personal workspace' });
+    const teamProjects = EIGHT_PROJECTS.items.map((project) => ({
+      ...project,
+      teamContext: { teamId: 'tm-1', teamName: '演示团队', teamTaskId: 'task-1', teamTaskTitle: '演示任务' },
+    }));
+    server.use(http.get('/api/v1/projects', ({ request }) => {
+      const scope = new URL(request.url).searchParams.get('scope');
+      const items = scope === 'team' ? teamProjects : scope === 'all' ? [personal, ...teamProjects] : [personal];
+      return HttpResponse.json({ items, limit: 8, personalCount: 1 });
+    }));
+    await authenticateAsAlice();
+    renderApp();
+
+    expect(await screen.findByRole('article', { name: personal.name })).toBeVisible();
+    expect(screen.queryByRole('article', { name: 'Workspace 1' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: '团队项目' }));
+    const teamCard = await screen.findByRole('article', { name: 'Workspace 1' });
+    expect(within(teamCard).getByText('演示团队 · 演示任务')).toBeVisible();
+    expect(screen.queryByRole('article', { name: personal.name })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: '全部' }));
+    expect(await screen.findByText('9 个项目')).toBeVisible();
+    expect(screen.getByText('个人项目数')).toHaveTextContent(/1\s*\/\s*8/);
+    await user.type(screen.getByLabelText('Project name'), 'Room left for a personal project');
+    expect(screen.getByRole('button', { name: /create project/i })).toBeEnabled();
+  });
+
   it('shows a loading skeleton with stable dimensions', async () => {
     let release = () => {};
     const gate = new Promise<void>((resolve) => {

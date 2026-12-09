@@ -60,6 +60,29 @@ const API_ERROR_CODES: ReadonlySet<string> = new Set([
   'MAIL_NOT_CONFIGURED',
   'MAIL_SEND_FAILED',
   'CURRENT_PASSWORD_INVALID',
+  'TEAM_NOT_FOUND',
+  'TEAM_DISBANDING',
+  'TEAM_LIMIT_REACHED',
+  'TEAM_MEMBER_LIMIT_REACHED',
+  'TEAM_INVITEE_NOT_FOUND',
+  'TEAM_ALREADY_MEMBER',
+  'TEAM_MEMBER_REMOVING',
+  'TEAM_INVITATION_ALREADY_PENDING',
+  'TEAM_INVITATION_NOT_FOUND',
+  'TEAM_INVITATION_NOT_PENDING',
+  'TEAM_CAPTAIN_CANNOT_LEAVE',
+  'TEAM_TASK_NOT_FOUND',
+  'TEAM_TEMPLATE_LOCKED',
+  'TEAM_TASK_PROJECT_ALREADY_EXISTS',
+  'TEAM_PROJECT_LIMIT_REACHED',
+  'PROJECT_NAME_TAKEN',
+  'TEAM_MATERIAL_NOT_FOUND',
+  'TEAM_MATERIAL_UNSUPPORTED',
+  'TEAM_MATERIAL_TOO_LARGE',
+  'TEAM_MATERIAL_QUOTA_EXCEEDED',
+  'TEAM_MATERIAL_PARSE_FAILED',
+  'TEAM_MATERIAL_PARSER_BUSY',
+  'TEAM_MATERIAL_PREVIEW_UNSUPPORTED',
 ]);
 
 export type HttpClientOptions = {
@@ -86,6 +109,7 @@ export type BlobRequestOptions = {
   auth?: boolean;
   fallbackName?: string;
   signal?: AbortSignal;
+  requireCurrentSession?: boolean;
 };
 
 export type BlobResponse = {
@@ -150,6 +174,10 @@ export class HttpClient {
   }
 
   async requestBlob(url: string, options: BlobRequestOptions = {}): Promise<BlobResponse> {
+    const sessionToken = options.requireCurrentSession ? this.getAccessToken() : null;
+    if (options.requireCurrentSession && (sessionToken === null || options.auth === false)) {
+      throw new DOMException('Session ended', 'AbortError');
+    }
     const headers = new Headers();
     headers.set('Accept', 'application/octet-stream');
     const response = await this.send(url, {
@@ -159,6 +187,10 @@ export class HttpClient {
       signal: options.signal,
     });
     const blob = await response.blob();
+    options.signal?.throwIfAborted();
+    if (options.requireCurrentSession && this.getAccessToken() !== sessionToken) {
+      throw new DOMException('Session ended', 'AbortError');
+    }
     return {
       blob,
       filename: resolveDownloadFilename(

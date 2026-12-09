@@ -1,12 +1,17 @@
 import type {
   CreateProjectRequest,
   ProjectListResponse,
+  ProjectScope,
   ProjectSummary,
 } from '../contracts/project';
 import { getHttpClient } from './httpClient';
 
-export function listProjects(): Promise<ProjectListResponse> {
-  return getHttpClient().request<ProjectListResponse>('/api/v1/projects');
+export function listProjects(): Promise<ProjectListResponse>;
+export function listProjects(scope: ProjectScope | undefined, signal?: AbortSignal): Promise<ProjectListResponse>;
+export function listProjects(scope?: ProjectScope, signal?: AbortSignal): Promise<ProjectListResponse> {
+  // Older query callbacks pass their context to the original zero-argument API.
+  const url = typeof scope === 'string' ? `/api/v1/projects?scope=${scope}` : '/api/v1/projects';
+  return getHttpClient().request<ProjectListResponse>(url, { signal });
 }
 
 export function createProject(request: CreateProjectRequest): Promise<ProjectSummary> {

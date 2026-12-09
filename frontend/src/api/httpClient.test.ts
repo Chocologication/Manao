@@ -87,6 +87,61 @@ async function expectRejection(promise: Promise<unknown>): Promise<unknown> {
 }
 
 describe('HttpClient', () => {
+  it.each([
+    'TEAM_NOT_FOUND',
+    'TEAM_DISBANDING',
+    'TEAM_LIMIT_REACHED',
+    'TEAM_MEMBER_LIMIT_REACHED',
+    'TEAM_INVITEE_NOT_FOUND',
+    'TEAM_ALREADY_MEMBER',
+    'TEAM_MEMBER_REMOVING',
+    'TEAM_INVITATION_ALREADY_PENDING',
+    'TEAM_INVITATION_NOT_FOUND',
+    'TEAM_INVITATION_NOT_PENDING',
+    'TEAM_CAPTAIN_CANNOT_LEAVE',
+    'TEAM_TASK_NOT_FOUND',
+    'TEAM_TEMPLATE_LOCKED',
+    'TEAM_TASK_PROJECT_ALREADY_EXISTS',
+    'TEAM_PROJECT_LIMIT_REACHED',
+    'PROJECT_NAME_TAKEN',
+    'TEAM_MATERIAL_NOT_FOUND',
+    'TEAM_MATERIAL_UNSUPPORTED',
+    'TEAM_MATERIAL_TOO_LARGE',
+    'TEAM_MATERIAL_QUOTA_EXCEEDED',
+    'TEAM_MATERIAL_PARSE_FAILED',
+    'TEAM_MATERIAL_PARSER_BUSY',
+    'TEAM_MATERIAL_PREVIEW_UNSUPPORTED',
+  ])('preserves team API error %s', async (code) => {
+    const body = { code, message: 'Safe error message', traceId: 'trace-team' };
+    const client = createClient(async () => jsonResponse(body, 409));
+
+    await expect(client.request('/api/v1/teams')).rejects.toMatchObject({ status: 409, body });
+  });
+
+  it('discards an authenticated blob when the session changes before completion', async () => {
+    let token = 'old';
+    const client = createClient(async () => {
+      token = 'new';
+      return new Response('private material');
+    }, { getAccessToken: () => token });
+
+    await expect(client.requestBlob('/api/v1/teams/team/materials/material/download', {
+      requireCurrentSession: true,
+    })).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
+  it('passes the requested project scope and preserves the personal project count', async () => {
+    const list = { items: [], limit: 8, personalCount: 3 };
+    const fetchImpl = vi.fn<typeof fetch>(async () => jsonResponse(list));
+    setHttpClient(createClient(fetchImpl));
+    try {
+      await expect(listProjects('team')).resolves.toEqual(list);
+      expect(fetchImpl.mock.calls[0]?.[0]).toBe('/api/v1/projects?scope=team');
+    } finally {
+      setHttpClient(null);
+    }
+  });
+
   it('sends relative /api/v1/ URLs and rejects absolute URLs', async () => {
     const fetchImpl = vi.fn<typeof fetch>(async () => jsonResponse(projectList));
     const client = createClient(fetchImpl);

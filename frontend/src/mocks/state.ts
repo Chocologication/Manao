@@ -52,6 +52,7 @@ type MockProject = {
   runtime: ProjectRuntimeConfig | null;
   creationKey: string | null;
   endpointState: ProjectEndpointState;
+  teamProject?: boolean;
 };
 
 type IssuedToken = {
@@ -79,6 +80,7 @@ let fileRequestCounts = new Map<string, number>();
 let largeFileBodiesEnabled = false;
 let writeScenario: WriteScenario = 'normal';
 let resetTerminalMockState = (): void => undefined;
+let resetTeamMockState = (): void => undefined;
 
 // Account lifecycle mock state (design section 9). No secrets or answers are
 // stored: the mock captcha accepts any non-empty answer and email challenges
@@ -219,6 +221,10 @@ export function registerTerminalStateReset(resetter: () => void): void {
   resetTerminalMockState = resetter;
 }
 
+export function registerTeamStateReset(resetter: () => void): void {
+  resetTeamMockState = resetter;
+}
+
 function resetSessionState(): void {
   tokens = new Map();
   creationKeys = new Map();
@@ -247,6 +253,7 @@ export function resetMockState(): void {
   resetRunState();
   resetLogTickets();
   resetTerminalMockState();
+  resetTeamMockState();
 }
 
 resetSessionState();
@@ -309,6 +316,14 @@ export function resolveUserByAccessToken(token: string | null): AuthUser | null 
   };
 }
 
+export function findMockUser(identifier: string): Pick<AuthUser, 'id' | 'username'> | null {
+  const normalized = identifier.trim().toLowerCase();
+  const user = users.find((candidate) =>
+    candidate.username === normalized || (candidate.emailVerified && candidate.email === normalized),
+  );
+  return user ? { id: user.id, username: user.username } : null;
+}
+
 // CREATING becomes READY/FAILED after two GETs that include the project (detail or list).
 function observeProject(project: MockProject): ProjectSummary {
   if (project.state === 'CREATING') {
@@ -350,7 +365,7 @@ export type CreateOwnedProjectResult =
 export function createOwnedProject(
   userId: string,
   name: string,
-  options: { creationKey?: string | null; runtime?: ProjectRuntimeConfig | null } = {},
+  options: { creationKey?: string | null; runtime?: ProjectRuntimeConfig | null; teamProject?: boolean } = {},
 ): CreateOwnedProjectResult {
   // Same key always returns the same project identity; a retry never creates a second project.
   if (options.creationKey !== null && options.creationKey !== undefined) {
@@ -363,8 +378,8 @@ export function createOwnedProject(
       return { status: 'created', project: toSummary(existing) };
     }
   }
-  const ownedCount = projects.filter((project) => project.ownerId === userId).length;
-  if (ownedCount >= PROJECT_LIMIT) {
+  const ownedCount = projects.filter((project) => project.ownerId === userId && !project.teamProject).length;
+  if (!options.teamProject && ownedCount >= PROJECT_LIMIT) {
     return { status: 'limit' };
   }
   const runtime = options.runtime ?? null;
@@ -379,6 +394,7 @@ export function createOwnedProject(
     observeCount: 0,
     runtime,
     creationKey: options.creationKey ?? null,
+    teamProject: options.teamProject,
     // The mock applies the exact port group without a real cluster: port-bearing projects
     // keep the ASSIGNED verdict the real gateway would have confirmed.
     endpointState: runtime !== null && runtime.publicPorts.length > 0 ? 'ASSIGNED' : 'NONE',
