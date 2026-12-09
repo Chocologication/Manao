@@ -41,7 +41,7 @@ public interface WorkspaceStore {
 
     void markProjectFailed(String projectId, String failureReason);
 
-    void markProjectReady(String projectId);
+    boolean markProjectReady(String projectId);
 
     java.util.List<ProjectRecord> projectsByState(String state);
 

@@ -274,6 +274,29 @@ class RunLogWebSocketTest {
         assertThat(late.closed.getCode()).isEqualTo(4401);
     }
 
+    @Test
+    void projectClosedDuringHandshakeNeverActivatesItsPendingLogSession() throws Exception {
+        var handlerRef = new java.util.concurrent.atomic.AtomicReference<RunLogWebSocketHandler>();
+        var connecting = new CapturingSession();
+        connecting.stayOpen = true;
+        var gated = new RunLogWebSocketHandler(new StubTickets(), logService,
+            runId -> summary(RunState.RUNNING, runId), new MutableClock(),
+            new com.manao.poc4.project.ProjectLifecycleGate(), projectId -> "READY", null, null,
+            (userId, projectId) -> {
+                handlerRef.get().heartbeat();
+                handlerRef.get().closeProject(projectId);
+                return true;
+            });
+        handlerRef.set(gated);
+        gated.afterConnectionEstablished(connecting);
+        gated.handleMessage(connecting, new TextMessage("{\"type\":\"log.subscribe\",\"lastSeq\":null}"));
+        assertThat(logService.publish(RUN, 1, "after project close\n")).isTrue();
+        gated.heartbeat();
+
+        assertThat(connecting.closed).isEqualTo(new CloseStatus(4403, "project access revoked"));
+        assertThat(connecting.text).isEmpty();
+    }
+
     static final class MutableClock extends java.time.Clock {
         @Override public java.time.ZoneOffset getZone() { return java.time.ZoneOffset.UTC; }
         @Override public java.time.Clock withZone(java.time.ZoneId zone) { return this; }

@@ -36,6 +36,7 @@ public final class TerminalWebSocketHandler extends AbstractWebSocketHandler {
     private static final CloseStatus TICKET_REJECTED = new CloseStatus(4410, "terminal ticket rejected");
     /** Fixed client signal: the credentials behind this PTY were revoked (design 8.2). */
     static final CloseStatus CREDENTIALS_REVOKED = new CloseStatus(4401, "credentials revoked");
+    private static final CloseStatus PROJECT_ACCESS_REVOKED = new CloseStatus(4403, "project access revoked");
     private static final CloseStatus FLOW_VIOLATION = new CloseStatus(4409, "terminal flow violation");
     private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -115,22 +116,31 @@ public final class TerminalWebSocketHandler extends AbstractWebSocketHandler {
             return;
         }
         TerminalStore.SessionRecord record = consumed.get();
+        BoundSession bound = new BoundSession(session, record, clock);
         try (ProjectLifecycleGate.Lease ignored = acquireHandshake(record.projectId())) {
+            connections.put(session.getId(), bound);
             if (projectState != null && "DELETING".equals(projectState.apply(record.projectId()))) {
-                closeQuietly(session, TICKET_REJECTED);
+                closeConnection(bound, TICKET_REJECTED);
                 return;
             }
-            BoundSession bound = new BoundSession(session, record, clock);
-            connections.put(session.getId(), bound);
             if (revoker != null) {
                 bound.registration = revoker.register(record.userId(), record.authVersion(),
                     () -> revoke(bound));
+                if (bound.terminationStarted.get()) {
+                    revokerRegistrationClose(bound);
+                    return;
+                }
                 // Register, then take a fresh version snapshot before any PTY may be opened: a
                 // password change racing the handshake must leave no usable terminal behind.
                 if (bound.revoked || !versionCurrent(record)) {
                     closeRevoked(bound);
                     return;
                 }
+            }
+            // Publish the connection before rechecking so concurrent cleanup can always find it.
+            if (!sessions.isProjectTeamActive(record.projectId())) {
+                revokeProjectAccess(bound);
+                return;
             }
             RunSummary run = runSummaryById.apply(record.runId());
             if (run == null || !"RUNNING".equals(run.state())) {
@@ -144,6 +154,7 @@ public final class TerminalWebSocketHandler extends AbstractWebSocketHandler {
                 return;
             }
             com.manao.poc4.kubernetes.JobCoordinator.LivePod pod = live.get();
+            if (bound.terminationStarted.get()) return;
             try {
                 PtyBridge.PtyHandle opened = bridge.open(pod.podName(), pod.containerName(),
                     Math.max(record.cols(), 1), Math.max(record.rows(), 1), new PtyListenerAdapter(bound));
@@ -160,9 +171,9 @@ public final class TerminalWebSocketHandler extends AbstractWebSocketHandler {
             ObjectNode ready = JSON.createObjectNode();
             ready.put("type", "terminal.ready");
             ready.put("sessionId", record.sessionId());
-            sendText(bound, ready);
+            if (!bound.terminationStarted.get()) sendText(bound, ready);
         } catch (ApiException ex) {
-            closeQuietly(session, TICKET_REJECTED);
+            closeConnection(bound, TICKET_REJECTED);
         }
     }
 
@@ -223,7 +234,7 @@ public final class TerminalWebSocketHandler extends AbstractWebSocketHandler {
      */
     private boolean installHandle(BoundSession bound, PtyBridge.PtyHandle opened) {
         synchronized (bound) {
-            if (bound.revoked || bound.settled) {
+            if (bound.revoked || bound.terminationStarted.get()) {
                 opened.close();
                 return false;
             }
@@ -265,11 +276,29 @@ public final class TerminalWebSocketHandler extends AbstractWebSocketHandler {
      *  The exit frame reason must stay inside the stage-five TerminalExitReason contract. */
     public void closeRun(String runId) {
         for (BoundSession bound : java.util.List.copyOf(connections.values())) {
-            if (runId.equals(bound.runId())) {
-                settleAndClose(bound, "CONNECTION_LOST", "INTERRUPTED", null, CloseStatus.GOING_AWAY);
-                connections.remove(bound.session.getId(), bound);
-                revokerRegistrationClose(bound);
-            }
+            if (runId.equals(bound.runId())) closeConnection(bound, CloseStatus.GOING_AWAY);
+        }
+    }
+
+    public void closeProject(String projectId) {
+        for (BoundSession bound : List.copyOf(connections.values())) {
+            if (projectId.equals(bound.record.projectId())) revokeProjectAccess(bound);
+        }
+    }
+
+    private void revokeProjectAccess(BoundSession bound) {
+        synchronized (bound) {
+            bound.revoked = true;
+        }
+        closeConnection(bound, PROJECT_ACCESS_REVOKED);
+    }
+
+    private void closeConnection(BoundSession bound, CloseStatus status) {
+        try {
+            settleAndClose(bound, "CONNECTION_LOST", "INTERRUPTED", null, status);
+        } finally {
+            connections.remove(bound.session.getId(), bound);
+            revokerRegistrationClose(bound);
         }
     }
 

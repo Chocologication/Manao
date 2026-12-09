@@ -85,6 +85,17 @@ public final class JdbcTeamStore {
             name, description, Timestamp.from(now), teamId);
     }
 
+    void requestDisband(String teamId, Instant now) {
+        jdbc.update("""
+            UPDATE team SET state = 'DISBANDING', disband_requested_at = ?, updated_at = ?
+            WHERE id = ? AND state = 'ACTIVE'
+            """, Timestamp.from(now), Timestamp.from(now), teamId);
+        jdbc.update("""
+            UPDATE team_invitation SET state = 'CANCELLED', responded_at = ?
+            WHERE team_id = ? AND state = 'PENDING'
+            """, Timestamp.from(now), teamId);
+    }
+
     List<TeamSummary> listTeams(String userId) {
         return jdbc.query(SUMMARY_SELECT + "ORDER BY t.created_at DESC, t.id DESC",
             JdbcTeamStore::summary, userId);

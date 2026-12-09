@@ -30,6 +30,78 @@ class RunShareLifecycleTest {
     static String token(OwnerShare share) { return share.sharePath().substring("/shares/".length()); }
 
     @Test
+    void publishRejectsInactiveTeamAndRemovingMemberWhileSourceProjectIsReady() {
+        try (var db = JdbcStoreTestSupport.create()) {
+            var jdbc = db.jdbc();
+            RunShareTestFixtures.seedFinishedRun(jdbc, "team logs");
+            jdbc.update("""
+                INSERT INTO team(id,name,captain_id,state,created_at,updated_at)
+                VALUES ('team','team','owner','ACTIVE',UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))
+                """);
+            jdbc.update("""
+                INSERT INTO team_member(team_id,user_id,role,state,joined_at)
+                VALUES ('team','owner','MEMBER','ACTIVE',UTC_TIMESTAMP(6))
+                """);
+            jdbc.update("""
+                INSERT INTO team_task(id,team_id,title,description,template_id,created_by,created_at,updated_at)
+                VALUES ('task','team','task','','java-maven-console','owner',UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))
+                """);
+            jdbc.update("UPDATE project SET team_id='team',team_task_id='task' WHERE id='project'");
+            var service = service(jdbc);
+            var request = request(service, "project", "run");
+            var share = service.publish("owner", "project", "run", request).share();
+            var freshRequest = new PublishRequest(UUID.randomUUID().toString(), request.snapshotDigest(),
+                request.title(), request.description());
+
+            jdbc.update("UPDATE team_member SET state='REMOVING' WHERE team_id='team' AND user_id='owner'");
+            assertError(service, token(share), "RUN_SHARE_REVOKED");
+            assertThatThrownBy(() -> service.publish("owner", "project", "run", freshRequest))
+                .isInstanceOfSatisfying(ApiException.class, ex -> assertThat(ex.code()).isEqualTo("PROJECT_LOCKED"));
+            jdbc.update("UPDATE team_member SET state='ACTIVE' WHERE team_id='team' AND user_id='owner'");
+            jdbc.update("UPDATE team SET state='DISBANDING' WHERE id='team'");
+            assertError(service, token(share), "RUN_SHARE_REVOKED");
+            assertThatThrownBy(() -> service.publish("owner", "project", "run", freshRequest))
+                .isInstanceOfSatisfying(ApiException.class, ex -> assertThat(ex.code()).isEqualTo("PROJECT_LOCKED"));
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM run_share", Integer.class)).isEqualTo(1);
+            // The owner may delete the team project before Phase A can purge its shares.
+            var workspace = new WorkspaceJdbcStore(jdbc, new DataSourceTransactionManager(jdbc.getDataSource()));
+            jdbc.update("UPDATE project SET state='DELETING' WHERE id='project'");
+            assertThat(workspace.deleteProject("owner", "project")).isTrue();
+            assertError(service, token(share), "RUN_SHARE_REVOKED");
+            assertBodyCleared(jdbc, share.id());
+        }
+    }
+
+    @Test
+    void projectCleanupRevokesExpiredAndActiveSharesAndPreservesReceipts() {
+        try (var db = JdbcStoreTestSupport.create()) {
+            var jdbc = db.jdbc();
+            RunShareTestFixtures.seedFinishedRun(jdbc, "team logs");
+            var service = service(jdbc);
+            var first = service.publish("owner", "project", "run", request(service, "project", "run")).share();
+            jdbc.update("UPDATE run_share SET expires_at=UTC_TIMESTAMP(6) WHERE id=?", first.id());
+            var retry = request(service, "project", "run");
+            var second = service.publish("owner", "project", "run", retry).share();
+            var store = new JdbcRunShareStore(jdbc);
+            store.revokeAndPurgeByProjects(java.util.List.of());
+            assertThat(service.readPublic(token(second)).snapshot().logText()).isEqualTo("team logs");
+            store.revokeAndPurgeByProjects(java.util.List.of("unrelated"));
+            assertThat(service.readPublic(token(second)).snapshot().logText()).isEqualTo("team logs");
+
+            store.revokeAndPurgeByProjects(java.util.List.of("project"));
+            var revokedAt = store.findPublic(token(second)).orElseThrow().revokedAt();
+            store.revokeAndPurgeByProjects(java.util.List.of("project"));
+
+            assertThat(store.findPublic(token(second)).orElseThrow().revokedAt()).isEqualTo(revokedAt);
+            assertError(service, token(first), "RUN_SHARE_REVOKED");
+            assertError(service, token(second), "RUN_SHARE_REVOKED");
+            assertBodyCleared(jdbc, first.id());
+            assertBodyCleared(jdbc, second.id());
+            assertThat(service.publish("owner", "project", "run", retry).share().status()).isEqualTo("REVOKED");
+        }
+    }
+
+    @Test
     void expiredSnapshotIsGoneBeforePhysicalPurgeRuns() {
         try(var db=JdbcStoreTestSupport.create()) {
             RunShareTestFixtures.seedFinishedRun(db.jdbc(),"日志");

@@ -4,6 +4,7 @@ import com.manao.poc4.api.ApiException;
 import com.manao.poc4.kubernetes.KubernetesGateway;
 import com.manao.poc4.kubernetes.WorkspaceResourceFactory;
 import com.manao.poc4.recovery.ProjectRecoveryService;
+import com.manao.poc4.team.TeamActivityGuard;
 import com.manao.poc4.workspace.WorkspaceService;
 import com.manao.poc4.workspace.WorkspaceStore;
 import com.manao.poc4.workspace.WorkspaceTemplate;
@@ -36,6 +37,7 @@ public final class ProjectProvisioningService {
     private final ProjectLifecycleGate lifecycle;
     private final ProjectRuntimeStore runtimeStore;
     private final ProjectDependencies dependencies;
+    private final TeamActivityGuard teams;
     private final java.util.concurrent.ExecutorService executor =
         java.util.concurrent.Executors.newSingleThreadExecutor(runnable -> {
             Thread thread = new Thread(runnable, "project-provisioning");
@@ -98,6 +100,17 @@ public final class ProjectProvisioningService {
                                       Predicate<WorkspaceStore.ProjectRecord> diagnosticHoldSelector,
                                       int pollAttempts, long pollIntervalMillis, ProjectLifecycleGate lifecycle,
                                       ProjectRuntimeStore runtimeStore, ProjectDependencies dependencies) {
+        this(store, gateway, workspace, factory, template, capabilityPublicKeyBase64, bridge,
+            diagnosticHoldSelector, pollAttempts, pollIntervalMillis, lifecycle, runtimeStore, dependencies, null);
+    }
+
+    public ProjectProvisioningService(WorkspaceStore store, KubernetesGateway gateway, WorkspaceService workspace,
+                                      WorkspaceResourceFactory factory, WorkspaceTemplate template,
+                                      String capabilityPublicKeyBase64, WorkspaceBridge bridge,
+                                      Predicate<WorkspaceStore.ProjectRecord> diagnosticHoldSelector,
+                                      int pollAttempts, long pollIntervalMillis, ProjectLifecycleGate lifecycle,
+                                      ProjectRuntimeStore runtimeStore, ProjectDependencies dependencies,
+                                      TeamActivityGuard teams) {
         this.store = store;
         this.gateway = gateway;
         this.workspace = workspace;
@@ -111,6 +124,7 @@ public final class ProjectProvisioningService {
         this.lifecycle = lifecycle;
         this.runtimeStore = runtimeStore;
         this.dependencies = dependencies;
+        this.teams = teams;
     }
 
     /** Creation returns CREATING to the browser immediately; provisioning continues in background. */
@@ -139,6 +153,7 @@ public final class ProjectProvisioningService {
             if (project == null || !"READY".equals(project.state())) {
                 return;
             }
+            requireActiveTeam(projectId);
             if (!gateway.projectPvcExists(projectId)) {
                 store.markProjectFailed(projectId, WORKSPACE_STORAGE_MISSING);
                 return;
@@ -175,6 +190,11 @@ public final class ProjectProvisioningService {
         try {
             provisionInternal(projectId);
         } catch (Exception ex) {
+            if (ex instanceof ApiException api && "PROJECT_LOCKED".equals(api.code())
+                && teams != null && !teams.isProjectTeamActive(projectId)) {
+                cleanup(projectId);
+                return;
+            }
             WorkspaceStore.ProjectRecord failedProject = store.findProject(projectId);
             boolean hold = diagnosticHoldSelector != null && diagnosticHoldSelector.test(failedProject);
             if (hold) {
@@ -192,6 +212,7 @@ public final class ProjectProvisioningService {
     }
 
     private void provisionInternal(String projectId) {
+        requireActiveTeam(projectId);
         // The spec was written with the creation row; it decides dependencies and template shape.
         ProjectRuntimeSpec spec = runtimeStore == null
             ? ProjectRuntimeSpec.console() : runtimeStore.loadSpec(projectId);
@@ -214,7 +235,10 @@ public final class ProjectProvisioningService {
             bridge.allocate(projectId); // 6A: the bridge must exist before the first template write
         }
         writeTemplate(projectId, spec);
-        store.markProjectReady(projectId);
+        if (!store.markProjectReady(projectId)) {
+            cleanup(projectId);
+            return;
+        }
         // Background cleanup: delete the one-shot initializer after the project is READY.
         // Failure to delete does not block the project from being usable.
         cleanupInitializer(projectId);
@@ -230,18 +254,26 @@ public final class ProjectProvisioningService {
 
     private boolean awaitInitializer(String projectId) {
         for (int attempt = 0; attempt < pollAttempts; attempt++) {
+            requireActiveTeam(projectId);
             if (gateway.initializerSucceeded(projectId)) return true;
             sleep(pollIntervalMillis);
         }
+        requireActiveTeam(projectId);
         return gateway.initializerSucceeded(projectId);
     }
 
     private boolean awaitWorkspacePod(String projectId) {
         for (int attempt = 0; attempt < pollAttempts; attempt++) {
+            requireActiveTeam(projectId);
             if (gateway.workspacePodReady(projectId)) return true;
             sleep(pollIntervalMillis);
         }
+        requireActiveTeam(projectId);
         return gateway.workspacePodReady(projectId);
+    }
+
+    private void requireActiveTeam(String projectId) {
+        if (teams != null) teams.requireProjectTeamActive(projectId);
     }
 
     /** Template directories and files go through the same two-phase workspace protocol. */

@@ -6,6 +6,7 @@ import com.manao.poc4.log.RunLogIngestor;
 import com.manao.poc4.recovery.ProjectRecoveryService;
 import com.manao.poc4.run.RunObservationService;
 import com.manao.poc4.run.RunRecoveryService;
+import com.manao.poc4.team.TeamCleanupReconciler;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,6 +33,7 @@ public class RuntimeMaintenanceLoop {
     private final ObjectProvider<RunLogIngestor> logIngestor;
     private final ObjectProvider<com.manao.poc4.terminal.TerminalWebSocketHandler> terminalHandler;
     private final ObjectProvider<com.manao.poc4.share.RunShareService> runShares;
+    private final ObjectProvider<TeamCleanupReconciler> teamCleanup;
 
     public RuntimeMaintenanceLoop(ObjectProvider<RunObservationService> runObservation,
                                   ObjectProvider<RunRecoveryService> runRecovery,
@@ -40,7 +42,8 @@ public class RuntimeMaintenanceLoop {
                                   ObjectProvider<WorkspacePortForwardManager> bridges,
                                   ObjectProvider<RunLogIngestor> logIngestor,
                                   ObjectProvider<com.manao.poc4.terminal.TerminalWebSocketHandler> terminalHandler,
-                                  ObjectProvider<com.manao.poc4.share.RunShareService> runShares) {
+                                  ObjectProvider<com.manao.poc4.share.RunShareService> runShares,
+                                  ObjectProvider<TeamCleanupReconciler> teamCleanup) {
         this.runObservation = runObservation;
         this.runRecovery = runRecovery;
         this.projectRecovery = projectRecovery;
@@ -49,6 +52,7 @@ public class RuntimeMaintenanceLoop {
         this.logIngestor = logIngestor;
         this.terminalHandler = terminalHandler;
         this.runShares = runShares;
+        this.teamCleanup = teamCleanup;
     }
 
     @Scheduled(fixedDelay = 3000)
@@ -87,6 +91,11 @@ public class RuntimeMaintenanceLoop {
     @Scheduled(fixedDelay = 7200000)
     public void purgeExpiredRunShares() {
         safe("run share content purge", () -> { var service = runShares.getIfAvailable(); if (service != null) service.purgeExpiredContent(); });
+    }
+
+    @Scheduled(fixedDelay = 10000)
+    public void reconcileTeams() {
+        safe("team cleanup", () -> teamCleanup.ifAvailable(TeamCleanupReconciler::reconcileAll));
     }
 
     @PreDestroy

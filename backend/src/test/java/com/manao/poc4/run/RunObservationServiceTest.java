@@ -20,6 +20,8 @@ import java.util.List;
 import java.util.OptionalLong;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 class RunObservationServiceTest {
     private static final String PROJECT = "prj-1";
@@ -434,6 +436,38 @@ class RunObservationServiceTest {
         assertThat(store.runs.get(runId).state).isEqualTo(RunState.RUNNING.name());
         assertThat(store.runs.get(runId).startedAt).isNotNull();
         assertThat(coordinator.ensureJobCalls).isEmpty();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = RunState.class, names = {"STOPPING", "RECOVERING"})
+    void aTeamStopSettlesWhenJobAndPodsAreGone(RunState state) {
+        String runId = seedServiceRun("run-team-missing", state);
+        store.runs.get(runId).terminationIntent = "TEAM_DISBANDED";
+        coordinator.observationKinds.put(runId, JobCoordinator.ObservationKind.MISSING);
+
+        service.observe();
+
+        assertThat(store.runs.get(runId).state).isEqualTo(RunState.CANCELLED.name());
+        assertThat(store.runs.get(runId).terminationReason).isEqualTo("TEAM_DISBANDED");
+        assertThat(completed).containsExactly(runId);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = RunState.class, names = {"STOPPING", "RECOVERING"})
+    void aTeamStopSettlesFromTheSupervisorExitReceipt(RunState state) {
+        String runId = seedServiceRun("run-team-exited", state);
+        store.runs.get(runId).terminationIntent = "TEAM_DISBANDED";
+        coordinator.observationsByRun.put(runId, new JobCoordinator.JobObservation(
+            JobCoordinator.ObservationKind.FOUND,
+            facts(false, false, true, false, 143, "pod-web", "uid-web", false, true),
+            RunExecutionReceipt.parse("protocol=1\nprojectId=" + PROJECT + "\nrunId=" + runId
+                + "\npodUid=uid-web\nstate=EXITED\nreason=USER_STOPPED\n")));
+
+        service.observe();
+
+        assertThat(store.runs.get(runId).state).isEqualTo(RunState.CANCELLED.name());
+        assertThat(store.runs.get(runId).terminationReason).isEqualTo("TEAM_DISBANDED");
+        assertThat(completed).containsExactly(runId);
     }
 
     @Test

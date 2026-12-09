@@ -583,12 +583,14 @@ public class WorkspaceControllerTest {
             }
         }
 
-        @Override public void markProjectReady(String projectId) {
+        @Override public boolean markProjectReady(String projectId) {
             ProjectRecord project = projects.get(projectId);
             if (project != null && "CREATING".equals(project.state())) {
                 projects.put(projectId, new ProjectRecord(project.id(), project.ownerId(), project.name(), "READY",
                     project.workspaceRevision(), null, project.createdAt()));
+                return true;
             }
+            return false;
         }
 
         @Override public java.util.List<ProjectRecord> projectsByState(String state) {

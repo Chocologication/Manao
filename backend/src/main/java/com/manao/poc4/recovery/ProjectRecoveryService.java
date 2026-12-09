@@ -83,8 +83,12 @@ public final class ProjectRecoveryService {
                 WorkspaceStore.ProjectRecord latest = store.findProject(projectId);
                 if (latest != null && latest.workspaceRevision() > 0 && !"FAILED".equals(latest.state())
                     && templateReceiptPresent(projectId)) {
-                    store.markProjectReady(projectId);
-                    ready.add(projectId);
+                    if (store.markProjectReady(projectId)) {
+                        ready.add(projectId);
+                    } else {
+                        cleanup(projectId);
+                        failed.add(projectId);
+                    }
                 } else {
                     cleanup(projectId);
                     store.markProjectFailed(projectId, CREATION_FAILED);

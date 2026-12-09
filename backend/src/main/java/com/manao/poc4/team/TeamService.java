@@ -9,16 +9,24 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 
 public final class TeamService {
     private final JdbcTeamStore store;
     private final TeamProperties properties;
     private final Clock clock;
+    private final BiConsumer<String, String> cleanupRequested;
 
     public TeamService(JdbcTeamStore store, TeamProperties properties, Clock clock) {
+        this(store, properties, clock, (teamId, ownerId) -> {});
+    }
+
+    public TeamService(JdbcTeamStore store, TeamProperties properties, Clock clock,
+                       BiConsumer<String, String> cleanupRequested) {
         this.store = store;
         this.properties = properties;
         this.clock = clock;
+        this.cleanupRequested = cleanupRequested;
     }
 
     public TeamSummary createTeam(String captainId, CreateTeamRequest request) {
@@ -69,7 +77,7 @@ public final class TeamService {
     }
 
     public MemberRemovalOutcome removeMember(String captainId, String teamId, String memberUserId) {
-        return store.inTransaction(() -> {
+        MemberRemovalOutcome outcome = store.inTransaction(() -> {
             TeamRow team = lockActiveCaptainTeam(captainId, teamId);
             TeamMemberView member = store.findMember(team.id(), memberUserId).orElseThrow(TeamService::teamNotFound);
             if ("CAPTAIN".equals(member.role())) {
@@ -77,10 +85,12 @@ public final class TeamService {
             }
             return remove(team.id(), member);
         });
+        if (outcome == MemberRemovalOutcome.REMOVING) cleanupRequested.accept(teamId, memberUserId);
+        return outcome;
     }
 
     public MemberRemovalOutcome leaveTeam(String userId, String teamId) {
-        return store.inTransaction(() -> {
+        MemberRemovalOutcome outcome = store.inTransaction(() -> {
             TeamRow team = store.lockTeam(teamId).orElseThrow(TeamService::teamNotFound);
             TeamMemberView member = store.findMember(team.id(), userId)
                 .filter(found -> "ACTIVE".equals(found.state())).orElseThrow(TeamService::teamNotFound);
@@ -90,6 +100,23 @@ public final class TeamService {
             }
             return remove(team.id(), member);
         });
+        if (outcome == MemberRemovalOutcome.REMOVING) cleanupRequested.accept(teamId, userId);
+        return outcome;
+    }
+
+    public DisbandProgress disbandTeam(String captainId, String teamId, DisbandTeamRequest request) {
+        DisbandProgress progress = store.inTransaction(() -> {
+            TeamRow team = store.lockTeam(teamId).orElseThrow(TeamService::teamNotFound);
+            requireCaptain(team, captainId);
+            if (!team.name().equals(request.confirmName())) {
+                throw new ApiException("VALIDATION_ERROR", 422, "Request validation failed");
+            }
+            store.requestDisband(teamId, clock.instant());
+            TeamSummary summary = summary(teamId, captainId);
+            return new DisbandProgress(teamId, summary.state(), store.countTeamProjects(teamId), summary.materialCount());
+        });
+        cleanupRequested.accept(teamId, null);
+        return progress;
     }
 
     TeamRow lockActiveCaptainTeam(String captainId, String teamId) {

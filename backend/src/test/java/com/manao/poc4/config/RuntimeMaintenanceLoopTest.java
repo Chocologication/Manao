@@ -11,6 +11,7 @@ import com.manao.poc4.run.RunControllerTest.StubCoordinator;
 import com.manao.poc4.run.RunObservationService;
 import com.manao.poc4.run.RunRecord;
 import com.manao.poc4.run.RunRecoveryService;
+import com.manao.poc4.team.TeamCleanupReconciler;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
@@ -29,9 +30,29 @@ class RuntimeMaintenanceLoopTest {
             beans.getBeanProvider(com.manao.poc4.audit.RetentionCleanupJob.class),
             beans.getBeanProvider(com.manao.poc4.kubernetes.WorkspacePortForwardManager.class),
             beans.getBeanProvider(RunLogIngestor.class),beans.getBeanProvider(com.manao.poc4.terminal.TerminalWebSocketHandler.class),
-            beans.getBeanProvider(com.manao.poc4.share.RunShareService.class));
+            beans.getBeanProvider(com.manao.poc4.share.RunShareService.class),
+            beans.getBeanProvider(TeamCleanupReconciler.class));
         loop.purgeExpiredRunShares();loop.observeRuns();loop.recoverRuns();loop.cleanupExpired();loop.purgeExpiredRunShares();
         org.mockito.Mockito.verify(shares,org.mockito.Mockito.times(2)).purgeExpiredContent();
+    }
+
+    @Test
+    void teamCleanupFailureDoesNotBlockTheNextTickOrRunObservation() {
+        var store = seededStore();
+        var coordinator = new StubCoordinator();
+        var beans = new DefaultListableBeanFactory();
+        var teamCleanup = org.mockito.Mockito.mock(TeamCleanupReconciler.class);
+        org.mockito.Mockito.doThrow(new IllegalStateException("scan failed")).doNothing()
+            .when(teamCleanup).reconcileAll();
+        beans.registerSingleton("teamCleanup", teamCleanup);
+        var loop = loop(store, coordinator, beans);
+        loop.reconcileTeams();
+        coordinator.factsByRun.put("run-live", new JobCoordinator.JobFacts(
+            false, true, false, false, 0, null, null, false, true));
+        loop.observeRuns();
+        assertThat(store.findRun("run-live").orElseThrow().state()).isEqualTo(RunState.SUCCEEDED);
+        loop.reconcileTeams();
+        org.mockito.Mockito.verify(teamCleanup, org.mockito.Mockito.times(2)).reconcileAll();
     }
 
     @Test
@@ -83,7 +104,11 @@ class RuntimeMaintenanceLoopTest {
     }
 
     private RuntimeMaintenanceLoop loop(FakeRunStore store, StubCoordinator coordinator) {
-        var beans = new DefaultListableBeanFactory();
+        return loop(store, coordinator, new DefaultListableBeanFactory());
+    }
+
+    private RuntimeMaintenanceLoop loop(FakeRunStore store, StubCoordinator coordinator,
+                                        DefaultListableBeanFactory beans) {
         beans.registerSingleton("runRecovery", new RunRecoveryService(store, coordinator));
         beans.registerSingleton("runObservation", new RunObservationService(store, coordinator,
             org.mockito.Mockito.mock(RunLogIngestor.class)));
@@ -94,6 +119,7 @@ class RuntimeMaintenanceLoopTest {
             beans.getBeanProvider(com.manao.poc4.kubernetes.WorkspacePortForwardManager.class),
             beans.getBeanProvider(RunLogIngestor.class),
             beans.getBeanProvider(com.manao.poc4.terminal.TerminalWebSocketHandler.class),
-            beans.getBeanProvider(com.manao.poc4.share.RunShareService.class));
+            beans.getBeanProvider(com.manao.poc4.share.RunShareService.class),
+            beans.getBeanProvider(TeamCleanupReconciler.class));
     }
 }

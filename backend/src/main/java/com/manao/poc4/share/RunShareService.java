@@ -64,6 +64,7 @@ public final class RunShareService {
                 var lockedReceipt = shares.findReceiptByRequest(ownerId, normalized.requestId());
                 if (lockedReceipt.isPresent()) return recovered(lockedReceipt.get(), requestDigest);
                 var source = requireProject(project);
+                shares.requireActiveSourceProject(projectId);
                 var run = requireTerminalRun(ownerId, projectId, runId);
                 if (shares.findActive(ownerId, runId).isPresent()) {
                     throw conflict("RUN_SHARE_ALREADY_ACTIVE");

@@ -65,6 +65,13 @@ public final class TeamController {
         return removalResponse(teams.leaveTeam(authentication.getName(), teamId));
     }
 
+    @PostMapping("/{teamId}/disband")
+    public ResponseEntity<DisbandProgress> disband(Authentication authentication, @PathVariable String teamId,
+                                                    @Valid @RequestBody DisbandTeamRequest request) {
+        return ResponseEntity.accepted().cacheControl(CacheControl.noStore())
+            .body(teams.disbandTeam(authentication.getName(), teamId, request));
+    }
+
     private static ResponseEntity<Void> removalResponse(MemberRemovalOutcome outcome) {
         return ResponseEntity.status(outcome == MemberRemovalOutcome.REMOVING ? HttpStatus.ACCEPTED : HttpStatus.NO_CONTENT)
             .build();

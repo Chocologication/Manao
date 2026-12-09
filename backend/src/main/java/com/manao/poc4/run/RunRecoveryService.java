@@ -129,11 +129,15 @@ public final class RunRecoveryService {
                             List<String> failedClosed) {
         JobCoordinator.JobObservation observation = coordinator.observe(run);
         boolean serviceRun = isServiceRun(run);
-        boolean stopRequested = "USER_STOPPED".equals(run.terminationIntent());
+        String stopIntent = run.terminationIntent();
+        boolean stopRequested = RunStateReducer.isStopIntent(stopIntent);
         switch (observation.kind()) {
             case MISSING -> {
                 if (stopRequested) {
-                    if (settle(run, RunState.CANCELLED, "USER_STOPPED", null, null)) settled.add(run.id());
+                    if (settle(run, RunState.CANCELLED, RunStateReducer.resolveStopTerminationReason(stopIntent),
+                        null, null)) {
+                        settled.add(run.id());
+                    }
                     return;
                 }
                 if (settle(run, RunState.FAILED, "RECOVERY_FAILED", null, null)) failedClosed.add(run.id());
@@ -147,7 +151,7 @@ public final class RunRecoveryService {
         }
         JobCoordinator.JobFacts job = observation.facts();
         Optional<RunStateReducer.Outcome> outcome = RunStateReducer.settleOutcome(serviceRun, stopRequested,
-            run.firstReadyAt() != null, job, observation.receipt());
+            stopIntent, run.firstReadyAt() != null, job, observation.receipt());
         if (outcome.isPresent()) {
             if (settle(run, outcome.get().state(), outcome.get().terminationReason(), job.exitCode(), job)) {
                 settled.add(run.id());

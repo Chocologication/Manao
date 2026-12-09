@@ -1,10 +1,17 @@
 package com.manao.poc4.run;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.spy;
 
+import com.manao.poc4.api.ApiException;
 import com.manao.poc4.persistence.DatabaseClock;
 import com.manao.poc4.persistence.JdbcStoreTestSupport;
 import com.manao.poc4.persistence.RunState;
+import com.manao.poc4.project.ProjectLifecycleGate;
+import com.manao.poc4.workspace.WorkspaceControllerTest;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
@@ -323,6 +330,71 @@ class JdbcRunStoreTest {
         store.acquireFencingToken(); // renew with the same holder; token unchanged
         assertThat(store.requestStop(runId, "USER_STOPPED", token)).isTrue();
         assertThat(store.findRun(runId).orElseThrow().terminationIntent()).isEqualTo("USER_STOPPED");
+    }
+
+    @Test
+    void teamCleanupPersistsStopIntentForARecoveringRunBeforeRequestingJobDeletion() {
+        String projectId = seedProject("team-stop");
+        String runId = UUID.randomUUID().toString();
+        long token = store.acquireFencingToken().orElseThrow();
+        assertThat(store.insertRun(run(runId, projectId, 0L), token)).isEqualTo(RunStore.InsertResult.INSERTED);
+        assertThat(store.requestStop(runId, "USER_STOPPED", token)).isTrue();
+        RunRecord stopping = store.findRun(runId).orElseThrow();
+        assertThat(store.transition(runId, projectId, stopping.version(), RunState.RECOVERING, token,
+            RunState.STOPPING)).isTrue();
+
+        var coordinator = spy(new RunControllerTest.StubCoordinator());
+        doAnswer(call -> {
+            RunRecord persisted = store.findRun(runId).orElseThrow();
+            assertThat(persisted.state()).isEqualTo(RunState.STOPPING);
+            assertThat(persisted.terminationIntent()).isEqualTo("TEAM_DISBANDED");
+            return call.callRealMethod();
+        }).when(coordinator).stop(anyString());
+        var service = new RunService(store, coordinator, RunControllerTest.policy(), new ProjectLifecycleGate(),
+            WorkspaceControllerTest.NO_AGENT_TASKS, null, null, null);
+
+        assertThatThrownBy(() -> service.stopForTeamCleanup("other-project", runId))
+            .isInstanceOf(ApiException.class);
+        assertThat(coordinator.stopCalls).isEmpty();
+
+        assertThat(service.stopForTeamCleanup(projectId, runId).state()).isEqualTo("STOPPING");
+        RunRecord firstStop = store.findRun(runId).orElseThrow();
+        assertThat(service.stopForTeamCleanup(projectId, runId).state()).isEqualTo("STOPPING");
+        assertThat(store.findRun(runId).orElseThrow().version()).isEqualTo(firstStop.version());
+        assertThat(coordinator.stopCalls).containsExactly("manao-run-" + runId, "manao-run-" + runId);
+    }
+
+    @Test
+    void teamProjectRejectsRunInsertAsSoonAsTheTeamDisbands() {
+        String projectId = seedProject("team-start");
+        String ownerId = "owner-" + projectId;
+        String teamId = UUID.randomUUID().toString();
+        String taskId = UUID.randomUUID().toString();
+        Instant now = clock.instant();
+        db.jdbc().update("""
+            INSERT INTO team(id, name, captain_id, state, created_at, updated_at)
+            VALUES (?, 'Run team', ?, 'ACTIVE', ?, ?)
+            """, teamId, ownerId, now, now);
+        db.jdbc().update("""
+            INSERT INTO team_member(team_id, user_id, role, state, joined_at)
+            VALUES (?, ?, 'CAPTAIN', 'ACTIVE', ?)
+            """, teamId, ownerId, now);
+        db.jdbc().update("""
+            INSERT INTO team_task(id, team_id, title, description, template_id, created_by, created_at, updated_at)
+            VALUES (?, ?, 'Run task', 'description', 'java-console', ?, ?, ?)
+            """, taskId, teamId, ownerId, now, now);
+        db.jdbc().update("UPDATE project SET team_id = ?, team_task_id = ? WHERE id = ?", teamId, taskId, projectId);
+
+        long token = store.acquireFencingToken().orElseThrow();
+        String firstRun = UUID.randomUUID().toString();
+        assertThat(store.insertRun(run(firstRun, projectId, 0L), token)).isEqualTo(RunStore.InsertResult.INSERTED);
+        assertThat(store.settle(firstRun, RunState.SUCCEEDED, "BUILD_SUCCEEDED", 0)).isTrue();
+        db.jdbc().update("UPDATE team SET state = 'DISBANDING' WHERE id = ?", teamId);
+
+        String blockedRun = UUID.randomUUID().toString();
+        assertThatThrownBy(() -> store.insertRun(run(blockedRun, projectId, 0L), token))
+            .isInstanceOfSatisfying(ApiException.class, ex -> assertThat(ex.code()).isEqualTo("PROJECT_LOCKED"));
+        assertThat(store.findRun(blockedRun)).isEmpty();
     }
 
     /** Seeds the FK chain (app_user -> project) a Run row needs; ids stay unique per call. */

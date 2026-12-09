@@ -12,6 +12,24 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 
 class AgentConversationCompactionTest {
+    @Test void projectCleanupFencesLateCompactionResults() throws Exception {
+        try (var f = new Fixture()) {
+            String id = f.create();
+            String request = UUID.randomUUID().toString();
+            f.store.beginCompaction("owner", "project", id, new CompactRequest(request, 0));
+            f.store.bindCompaction(id, request, 0, "worker");
+            f.store.abortProjectCompactions("different-project");
+            assertThat(f.store.detail("owner", "project", id).compactState()).isEqualTo("RUNNING");
+
+            f.store.abortProjectCompactions("project");
+            f.store.abortProjectCompactions("project");
+            assertThat(f.store.detail("owner", "project", id).compactState()).isEqualTo("FAILED");
+            code(() -> f.store.finishCompaction(id, request, "worker", summary(0, "late", null)), "AI_CONTEXT_CONFLICT");
+            assertThat(f.jdbc.queryForObject("SELECT COUNT(*) FROM agent_conversation_entry WHERE conversation_id=?",
+                Integer.class, id)).isZero();
+        }
+    }
+
     @Test void firstAuthenticatedAckReadOrResultBindsExactlyOneInstanceAndTerminalsCannotBeOverwritten() throws Exception {
         try (var f = new Fixture()) {
             for (String first : java.util.List.of("ack", "read", "result")) {

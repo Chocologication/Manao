@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.manao.poc4.api.ApiException;
 import com.manao.poc4.project.AgentTaskOccupancy;
+import com.manao.poc4.team.TeamActivityGuard;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
@@ -18,6 +19,7 @@ import java.util.regex.Pattern;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -49,6 +51,7 @@ public final class AgentTaskStore implements AgentTaskOccupancy {
     private final TransactionTemplate transaction;
     private final Clock clock;
     private final AgentAttachmentService attachments;
+    private final TeamActivityGuard teamActivity;
     /**
      * The build executions currently live in THIS process, keyed by taskId/toolCallId.
      * A key is added inside the synchronized claim transition and removed only after the
@@ -67,8 +70,10 @@ public final class AgentTaskStore implements AgentTaskOccupancy {
     public AgentTaskStore(JdbcTemplate jdbc, PlatformTransactionManager transactions, Clock clock, AgentAttachmentService attachments) {
         this.jdbc = jdbc;
         this.transaction = new TransactionTemplate(transactions);
+        this.transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
         this.clock = clock;
         this.attachments = attachments;
+        this.teamActivity = new TeamActivityGuard(jdbc);
     }
 
     @Override public void requireBrowserWritable(String projectId) {
@@ -161,6 +166,7 @@ public final class AgentTaskStore implements AgentTaskOccupancy {
             if (!ownerId.equals(project.ownerId())) {
                 throw new ApiException("ENTRY_NOT_FOUND", 404, "Project not found");
             }
+            teamActivity.requireProjectTeamActive(projectId);
             if (!"READY".equals(project.state())) {
                 throw new ApiException("PROJECT_LOCKED", 409, "Project is locked");
             }
@@ -235,19 +241,21 @@ public final class AgentTaskStore implements AgentTaskOccupancy {
     public record TaskOwner(String ownerId, String projectId) { }
 
     /** Read-only display eligibility: one current task and the most recently settled task. */
-    public record LiveTask(String taskId, String conversationId, java.time.Instant terminalAt) { }
+    public record LiveTask(String taskId, String conversationId, java.time.Instant terminalAt, String projectId) { }
 
     public List<LiveTask> liveOutputTasks() {
         return jdbc.query("""
-            (SELECT t.id, t.conversation_id, NULL AS terminal_at FROM agent_task t
+            (SELECT t.id, t.conversation_id, NULL AS terminal_at, t.project_id FROM agent_task t
              JOIN agent_conversation c ON c.id=t.conversation_id AND c.project_id=t.project_id
-             WHERE t.active_project IS NOT NULL ORDER BY t.created_at DESC,t.id DESC LIMIT 1)
+             JOIN project p ON p.id=t.project_id
+             WHERE t.active_project IS NOT NULL AND %1$s ORDER BY t.created_at DESC,t.id DESC LIMIT 1)
             UNION ALL
-            (SELECT t.id, t.conversation_id, t.updated_at AS terminal_at FROM agent_task t
+            (SELECT t.id, t.conversation_id, t.updated_at AS terminal_at, t.project_id FROM agent_task t
              JOIN agent_conversation c ON c.id=t.conversation_id AND c.project_id=t.project_id
-             WHERE t.state IN ('COMPLETED','FAILED') ORDER BY t.updated_at DESC,t.id DESC LIMIT 1)
-            """, (rs, row) -> new LiveTask(rs.getString(1), rs.getString(2),
-                rs.getTimestamp(3) == null ? null : rs.getTimestamp(3).toInstant()));
+             JOIN project p ON p.id=t.project_id
+             WHERE t.state IN ('COMPLETED','FAILED') AND %1$s ORDER BY t.updated_at DESC,t.id DESC LIMIT 1)
+            """.formatted(TeamActivityGuard.ACTIVE_PROJECT), (rs, row) -> new LiveTask(rs.getString(1), rs.getString(2),
+                rs.getTimestamp(3) == null ? null : rs.getTimestamp(3).toInstant(), rs.getString(4)));
     }
 
     public String liveOutputConversation(String taskId) {

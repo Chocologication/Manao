@@ -1,6 +1,7 @@
 package com.manao.poc4.ai.studio;
 
 import static com.manao.poc4.ai.studio.StudioContracts.*;
+import com.manao.poc4.team.DocumentParserSupport;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
@@ -16,12 +17,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 public final class StudioAttachments {
     public static final int MAX_BYTES = 8 * 1024 * 1024;
     private static final int MAX_TEXT = 60000;
-    private static final java.util.concurrent.Semaphore PARSERS = new java.util.concurrent.Semaphore(2);
-    static {
-        org.apache.poi.openxml4j.util.ZipSecureFile.setMaxEntrySize(16 * 1024 * 1024);
-        org.apache.poi.openxml4j.util.ZipSecureFile.setMaxTextSize(2 * 1024 * 1024);
-        org.apache.poi.openxml4j.util.ZipSecureFile.setMaxFileCount(1000);
-    }
     private final StudioStore store;
     private final JdbcTemplate jdbc;
     private final org.springframework.transaction.support.TransactionTemplate tx;
@@ -38,7 +33,7 @@ public final class StudioAttachments {
         try { bytes = Base64.getDecoder().decode(upload.base64()); } catch (Exception ex) { throw StudioStore.invalid(); }
         if (bytes.length == 0 || bytes.length > MAX_BYTES) throw StudioStore.invalid();
         String type = detect(bytes, name); String text = "";
-        if (!PARSERS.tryAcquire()) throw new com.manao.poc4.api.ApiException("AI_BUSY", 429, "Attachment parsers are busy");
+        if (!DocumentParserSupport.tryAcquire()) throw new com.manao.poc4.api.ApiException("AI_BUSY", 429, "Attachment parsers are busy");
         try {
             if (type.startsWith("image/")) {
                 validateImage(bytes, type);
@@ -66,7 +61,7 @@ public final class StudioAttachments {
                 if (text.indexOf('\0') >= 0) throw StudioStore.invalid();
             }
         } catch (Exception ex) { throw new com.manao.poc4.api.ApiException("VALIDATION_ERROR", 422, "Attachment could not be parsed; use a text PDF, DOCX or UTF-8 file"); }
-        finally { PARSERS.release(); }
+        finally { DocumentParserSupport.release(); }
         boolean truncated = text.length() > MAX_TEXT;
         if (truncated) text = text.substring(0, MAX_TEXT);
         String id = UUID.randomUUID().toString();

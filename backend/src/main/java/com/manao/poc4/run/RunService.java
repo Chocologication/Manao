@@ -245,15 +245,45 @@ public final class RunService {
             // Concurrent settlement won; reflect authoritative state without touching Kubernetes.
             return toSummary(refetch(ownerId, run));
         }
+        withdrawEndpoint(run);
+        coordinator.stop(jobRef(run));
+        return toSummary(refetch(ownerId, run));
+    }
+
+    /** Internal stop for a Run selected by the team cleanup reconciler. */
+    public RunSummary stopForTeamCleanup(String projectId, String runId) {
+        try (var lease = acquireProject(projectId)) {
+            RunRecord run = findRunForCleanup(projectId, runId);
+            if (RunStateReducer.isTerminal(run.state())) {
+                return toSummary(run);
+            }
+            if (run.state() != RunState.STOPPING
+                || !RunStateReducer.TEAM_DISBANDED.equals(run.terminationIntent())) {
+                long token = store.acquireFencingToken().orElseThrow(
+                    () -> new ApiException("INTERNAL_ERROR", 503, "Backend authority is temporarily unavailable"));
+                if (!store.requestStop(runId, RunStateReducer.TEAM_DISBANDED, token)) {
+                    return toSummary(findRunForCleanup(projectId, runId));
+                }
+            }
+            withdrawEndpoint(run);
+            coordinator.stop(jobRef(run));
+            return toSummary(findRunForCleanup(projectId, runId));
+        }
+    }
+
+    private RunRecord findRunForCleanup(String projectId, String runId) {
+        return store.findRun(runId).filter(run -> projectId.equals(run.projectId()))
+            .orElseThrow(() -> new ApiException("RUN_NOT_FOUND", 404, "Run not found"));
+    }
+
+    private void withdrawEndpoint(RunRecord run) {
         if (endpoints != null && isServiceRun(run)) {
             try {
-                endpoints.withdraw(projectId);
+                endpoints.withdraw(run.projectId());
             } catch (RuntimeException ex) {
                 LOG.warn("endpoint withdraw failed during stop; the allocation stays with the project", ex);
             }
         }
-        coordinator.stop(jobRef(run));
-        return toSummary(refetch(ownerId, run));
     }
 
     public RunSummary get(String ownerId, String projectId, String runId) {
@@ -271,7 +301,24 @@ public final class RunService {
         if (store.findProjectForOwner(ownerId, projectId) == null) {
             return Optional.empty();
         }
+        return activeByProjectId(projectId);
+    }
+
+    /** Internal read path for an already authorized project. */
+    public Optional<RunSummary> activeByProjectId(String projectId) {
         return store.findActiveRun(projectId).map(this::toSummary);
+    }
+
+    /** Internal read path for an already authorized project. */
+    public Optional<RunSummary> getByProjectId(String projectId, String runId) {
+        return store.findRun(runId).filter(run -> projectId.equals(run.projectId())).map(this::toSummary);
+    }
+
+    /** Internal read path for an already authorized project. */
+    public RunList listByProjectId(String projectId, String encodedCursor, int limit) {
+        RunStore.ProjectRecord project = store.findProject(projectId);
+        if (project == null) return new RunList(List.of(), null);
+        return list(project.ownerId(), projectId, encodedCursor, limit);
     }
 
     public RunList list(String ownerId, String projectId, String encodedCursor, int limit) {

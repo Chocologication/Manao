@@ -1,5 +1,7 @@
 package com.manao.poc4.workspace;
 
+import com.manao.poc4.team.TeamActivityGuard;
+import com.manao.poc4.share.JdbcRunShareStore;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
@@ -8,6 +10,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -23,10 +26,15 @@ import org.springframework.context.annotation.Conditional;
 public final class WorkspaceJdbcStore implements WorkspaceStore {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
+    private final TeamActivityGuard teams;
+    private final JdbcRunShareStore shares;
 
     public WorkspaceJdbcStore(JdbcTemplate jdbc, PlatformTransactionManager transactions) {
         this.jdbc = jdbc;
         this.transaction = new TransactionTemplate(transactions);
+        this.transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+        this.teams = new TeamActivityGuard(jdbc);
+        this.shares = new JdbcRunShareStore(jdbc);
     }
 
     @Override public ProjectRecord findProjectForOwner(String ownerId, String projectId) {
@@ -47,11 +55,21 @@ public final class WorkspaceJdbcStore implements WorkspaceStore {
     }
 
     @Override public boolean deleteProject(String ownerId, String projectId) {
+        return deleteProjectInScope("owner_id", ownerId, projectId);
+    }
+
+    public boolean deleteProjectForTeamCleanup(String teamId, String projectId) {
+        return deleteProjectInScope("team_id", teamId, projectId);
+    }
+
+    private boolean deleteProjectInScope(String scopeColumn, String scopeId, String projectId) {
         Boolean deleted = transaction.execute(status -> {
-            List<String> states = jdbc.query(
-                "SELECT state FROM project WHERE id = ? AND owner_id = ? FOR UPDATE",
-                (rs, row) -> rs.getString(1), projectId, ownerId);
-            if (states.size() != 1 || !"DELETING".equals(states.get(0))) return Boolean.FALSE;
+            var target = jdbc.query(
+                "SELECT state, team_id FROM project WHERE id = ? AND " + scopeColumn + " = ? FOR UPDATE",
+                (rs, row) -> new DeletionTarget(rs.getString("state"), rs.getString("team_id")),
+                projectId, scopeId).stream().findFirst().orElse(null);
+            if (target == null || !"DELETING".equals(target.state())) return Boolean.FALSE;
+            if (target.teamId() != null) shares.revokeAndPurgeByProjects(List.of(projectId));
             jdbc.update("DELETE FROM terminal_audit WHERE project_id = ?", projectId);
             jdbc.update("DELETE FROM terminal_session WHERE project_id = ?", projectId);
             jdbc.update("DELETE FROM log_ticket WHERE project_id = ?", projectId);
@@ -64,9 +82,16 @@ public final class WorkspaceJdbcStore implements WorkspaceStore {
             jdbc.update("DELETE FROM agent_task WHERE project_id = ?", projectId);
             // Remembered storage identity dies with the project row (the FK also cascades this).
             jdbc.update("DELETE FROM project_storage_binding WHERE project_id = ?", projectId);
-            return jdbc.update("DELETE FROM project WHERE id = ? AND owner_id = ?", projectId, ownerId) == 1;
+            return jdbc.update("DELETE FROM project WHERE id = ? AND " + scopeColumn + " = ?", projectId, scopeId) == 1;
         });
         return Boolean.TRUE.equals(deleted);
+    }
+
+    private record DeletionTarget(String state, String teamId) {}
+
+    public void failPendingOperationsForTeamCleanup(String projectId) {
+        jdbc.update("UPDATE workspace_operation SET state = 'FAILED' WHERE project_id = ? AND state = 'PENDING'",
+            projectId);
     }
 
     @Override public BeginResult beginPendingOperation(String projectId, long expectedRevision, OperationRecord operation) {
@@ -78,7 +103,7 @@ public final class WorkspaceJdbcStore implements WorkspaceStore {
                 return new BeginResult(false, true);
             }
             String state = (String) rows.get(0)[0];
-            if (!"READY".equals(state) && !"CREATING".equals(state)) {
+            if (!teams.isProjectTeamActive(projectId) || (!"READY".equals(state) && !"CREATING".equals(state))) {
                 return new BeginResult(false, false, true);
             }
             if ("READY".equals(state) && hasActiveRun(projectId)) {
@@ -196,9 +221,11 @@ public final class WorkspaceJdbcStore implements WorkspaceStore {
             failureReason, Timestamp.from(Instant.now()), projectId);
     }
 
-    @Override public void markProjectReady(String projectId) {
-        jdbc.update("UPDATE project SET state = 'READY', failure_reason = NULL, updated_at = ? WHERE id = ? AND state = 'CREATING'",
-            Timestamp.from(Instant.now()), projectId);
+    @Override public boolean markProjectReady(String projectId) {
+        return Boolean.TRUE.equals(transaction.execute(status -> jdbc.update("""
+            UPDATE project p SET state = 'READY', failure_reason = NULL, updated_at = ?
+            WHERE p.id = ? AND p.state = 'CREATING' AND
+            """ + TeamActivityGuard.ACTIVE_PROJECT, Timestamp.from(Instant.now()), projectId) == 1));
     }
 
     @Override public List<ProjectRecord> projectsByState(String state) {

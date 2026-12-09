@@ -4,6 +4,7 @@ import com.manao.poc4.api.ApiException;
 import com.manao.poc4.kubernetes.PublicEndpointGateway;
 import com.manao.poc4.project.ProjectService.Creation;
 import com.manao.poc4.project.ProjectService.Project;
+import com.manao.poc4.team.TeamActivityGuard;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -21,15 +22,26 @@ public final class ProjectCreationService {
     private final PublicEndpointGateway endpoints;
     private final ProjectRuntimeStore runtimeStore;
     private final Set<Integer> reservedPublicPorts;
+    private final ProjectLifecycleGate lifecycle;
+    private final TeamActivityGuard teams;
 
     public ProjectCreationService(ProjectService projects, ProjectProvisioningService provisioning,
                                   PublicEndpointGateway endpoints, ProjectRuntimeStore runtimeStore,
                                   Set<Integer> reservedPublicPorts) {
+        this(projects, provisioning, endpoints, runtimeStore, reservedPublicPorts, new ProjectLifecycleGate(), null);
+    }
+
+    public ProjectCreationService(ProjectService projects, ProjectProvisioningService provisioning,
+                                  PublicEndpointGateway endpoints, ProjectRuntimeStore runtimeStore,
+                                  Set<Integer> reservedPublicPorts, ProjectLifecycleGate lifecycle,
+                                  TeamActivityGuard teams) {
         this.projects = projects;
         this.provisioning = provisioning;
         this.endpoints = endpoints;
         this.runtimeStore = runtimeStore;
         this.reservedPublicPorts = Set.copyOf(reservedPublicPorts);
+        this.lifecycle = lifecycle;
+        this.teams = teams;
     }
 
     /** Authorization and reservation callbacks return after their database transactions finish. */
@@ -57,34 +69,38 @@ public final class ProjectCreationService {
 
     private Project applyAndProvision(String ownerId, String creationKey, ProjectRuntimeSpec runtime,
                                       Project project) {
-        if (!"CREATING".equals(project.state())) {
-            return project;
+        try (var lease = lifecycle.tryAcquire(project.id()).orElse(null)) {
+            if (teams != null) teams.requireProjectTeamActive(project.id());
+            if (lease == null || !"CREATING".equals(project.state())) return project;
+            if (!applyEndpoint(ownerId, creationKey, runtime, project.id())) return project;
         }
+        if (provisioning != null) provisioning.provisionAsync(project.id());
+        return project;
+    }
+
+    private boolean applyEndpoint(String ownerId, String creationKey, ProjectRuntimeSpec runtime, String projectId) {
         if (endpoints != null && !runtime.publicPorts().isEmpty()
-            && (runtimeStore == null || !ENDPOINT_ASSIGNED.equals(runtimeStore.endpointState(project.id())))) {
+            && (runtimeStore == null || !ENDPOINT_ASSIGNED.equals(runtimeStore.endpointState(projectId)))) {
             PublicEndpointGateway.ApplyResult result;
             try {
-                result = endpoints.ensure(project.id(), runtime.publicPorts());
+                result = endpoints.ensure(projectId, runtime.publicPorts());
             } catch (RuntimeException ex) {
-                markEndpointState(project.id(), ENDPOINT_UNKNOWN);
-                return project;
+                markEndpointState(projectId, ENDPOINT_UNKNOWN);
+                return false;
             }
             switch (result) {
                 case CONFLICT -> {
-                    cancelCreation(ownerId, project.id(), creationKey);
+                    cancelCreation(ownerId, projectId, creationKey);
                     throw portInUse();
                 }
                 case UNKNOWN -> {
-                    markEndpointState(project.id(), ENDPOINT_UNKNOWN);
-                    return project;
+                    markEndpointState(projectId, ENDPOINT_UNKNOWN);
+                    return false;
                 }
-                case CONFIRMED -> markEndpointState(project.id(), ENDPOINT_ASSIGNED);
+                case CONFIRMED -> markEndpointState(projectId, ENDPOINT_ASSIGNED);
             }
         }
-        if (provisioning != null) {
-            provisioning.provisionAsync(project.id());
-        }
-        return project;
+        return true;
     }
 
     private void markEndpointState(String projectId, String state) {

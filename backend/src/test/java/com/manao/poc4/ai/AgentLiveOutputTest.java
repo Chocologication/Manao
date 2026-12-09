@@ -4,6 +4,26 @@ import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.Test;
 
 class AgentLiveOutputTest {
+    @Test void projectCleanupDetachesEstablishedAgentStream() throws Exception {
+        try (var f = new AgentLiveOutputHttpTest.Fixture()) {
+            f.tasks.bindWorkerInstance(f.task, 1, "worker");
+            assertThat(f.post(f.task, f.snapshot(1), true, "worker", "1").statusCode()).isEqualTo(204);
+            try (var body = f.stream(f.livePath()).body()) {
+                assertThat(AgentLiveOutputHttpTest.firstFrame(body)).contains("event:snapshot");
+                f.live().detachProject("different-project");
+                assertThat(f.live().diagnostics().subscriptions()).isEqualTo(1);
+                f.live().detachProject("project");
+                assertThat(f.live().diagnostics().subscriptions()).isZero();
+                var reader = java.util.concurrent.Executors.newSingleThreadExecutor();
+                try {
+                    assertThat(reader.submit(() -> body.read()).get(3, java.util.concurrent.TimeUnit.SECONDS)).isEqualTo(-1);
+                } finally {
+                    reader.shutdownNow();
+                }
+            }
+        }
+    }
+
     @Test void terminalTailExpiresFromDurableTerminalTimeAndOldTasksCannotOccupyConnections() throws Exception {
         try (var f = new AgentLiveOutputHttpTest.Fixture()) {
             f.tasks.bindWorkerInstance(f.task, 1, "worker");

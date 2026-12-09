@@ -17,6 +17,9 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.WebApplicationType;
@@ -51,9 +54,13 @@ class StudioSseHttpTest {
             var snapshot = new ObjectMapper().createObjectNode().put("id", "turn")
                 .put("version", 1).put("state", "COMPLETED").put("reply", "已保存的回复");
             var service = mock(StudioService.class);
+            var live = new AtomicBoolean();
+            var teamActive = new AtomicBoolean(true);
+            var store = mock(StudioStore.class);
+            when(store.isProjectTeamActive("project")).thenAnswer(call -> teamActive.get());
             when(service.get(anyString(), anyString(), anyString())).thenAnswer(call -> {
                 if (!"owner".equals(call.getArgument(0))) throw new ApiException("ENTRY_NOT_FOUND", 404, "Not found");
-                return snapshot;
+                return live.get() ? snapshot.deepCopy().put("state", "RUNNING") : snapshot;
             });
             var application = new SpringApplication(WebConfig.class);
             application.setWebApplicationType(WebApplicationType.SERVLET);
@@ -64,7 +71,7 @@ class StudioSseHttpTest {
                 var web = (AnnotationConfigServletWebServerApplicationContext) context;
                 web.registerBean(org.springframework.jdbc.core.JdbcTemplate.class, () -> jdbc);
                 web.registerBean(StudioService.class, () -> service);
-                web.registerBean(StudioStore.class, () -> mock(StudioStore.class));
+                web.registerBean(StudioStore.class, () -> store);
                 web.registerBean(StudioModelStore.class, () -> mock(StudioModelStore.class));
                 web.registerBean(StudioAttachments.class, () -> mock(StudioAttachments.class));
                 web.registerBean(StudioApply.class, () -> mock(StudioApply.class));
@@ -89,7 +96,28 @@ class StudioSseHttpTest {
                     assertThat(response.headers().firstValue("X-Accel-Buffering").orElse("")).isEqualTo("no");
                     assertThat(response.body()).contains("event:snapshot", "已保存的回复").doesNotContain("UNAUTHENTICATED", "Access Denied");
                 }
+                live.set(true);
+                var request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(5))
+                    .header("Authorization", "Bearer " + jwt.issue("owner", 0).accessToken()).build();
+                var controller = app.getBean(StudioController.class);
+                assertStreamCloses(client, request, () -> controller.closeProjectStreams("project"));
+                assertStreamCloses(client, request, () -> teamActive.set(false));
+                assertThat(client.send(request, HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(409);
             }
+        }
+    }
+
+    private static void assertStreamCloses(HttpClient client, HttpRequest request, Runnable revoke) throws Exception {
+        var response = client.send(request, HttpResponse.BodyHandlers.ofLines());
+        assertThat(response.statusCode()).isEqualTo(200);
+        try (var body = response.body()) {
+            var lines = body.iterator();
+            assertThat(CompletableFuture.supplyAsync(lines::next).get(5, TimeUnit.SECONDS)).isEqualTo("id:1");
+            revoke.run();
+            assertThat(CompletableFuture.supplyAsync(() -> {
+                while (lines.hasNext()) lines.next();
+                return true;
+            }).get(3, TimeUnit.SECONDS)).isTrue();
         }
     }
 }

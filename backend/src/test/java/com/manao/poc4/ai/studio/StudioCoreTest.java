@@ -150,6 +150,41 @@ class StudioCoreTest {
             }
         }
     }
+    @Test void projectCleanupCancelsAnActiveChatBeforeItsProviderCanCompleteTheTurn() throws Exception {
+        try (var h = new Harness()) {
+            var models = mock(StudioModelStore.class);
+            var transport = mock(StudioOpenAi.class);
+            var providerEntered = new java.util.concurrent.CountDownLatch(1);
+            var providerReturns = new java.util.concurrent.CountDownLatch(1);
+            when(models.resolve(h.owner, h.modelId)).thenReturn(new ModelSecret(
+                h.modelId, "https://provider.invalid/v1", "mock", "test-secret", false, true));
+            when(transport.complete(any(), any(), any(), any())).thenAnswer(invocation -> {
+                providerEntered.countDown();
+                if (!providerReturns.await(5, java.util.concurrent.TimeUnit.SECONDS)) throw new AssertionError("Provider did not resume");
+                return new StudioOpenAi.Reply("late reply", "", List.of());
+            });
+            try (var service = new StudioService(h.store, models, h.attachments, mock(StudioReadTools.class),
+                    transport, h.proposals, mock(AgentTaskService.class), mock(AgentConversationService.class), h.gate)) {
+                service.start(h.owner, h.project, h.conversation, h.input("CHAT"));
+                assertThat(providerEntered.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+                service.cancelProjectChats("different-project");
+                service.cancelProjectChats(h.project);
+                providerReturns.countDown();
+
+                long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
+                var turn = service.get(h.owner, h.project, h.turn);
+                while ("RUNNING".equals(turn.path("state").asText()) && System.nanoTime() < deadline) {
+                    Thread.sleep(10);
+                    turn = service.get(h.owner, h.project, h.turn);
+                }
+                assertThat(turn.path("state").asText()).isEqualTo("STOPPED");
+                assertThat(turn.path("reply").asText()).isEmpty();
+            } finally {
+                providerReturns.countDown();
+            }
+        }
+    }
+
     @Test void turnRequestsAreDurableIdempotentAndOwnerIsolated() {
         try (var h = new Harness()) {
             assertThat(h.store.start(h.owner, h.project, h.conversation, h.input("CHAT")).fresh()).isTrue();

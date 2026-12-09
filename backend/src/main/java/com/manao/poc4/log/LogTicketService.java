@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * Single-use opaque log tickets bound to a run AND to the auth_version of the request that issued
@@ -43,6 +44,7 @@ public final class LogTicketService implements LogTicketAuthenticator {
     private final RunAccess runAccess;
     private final ProjectLifecycleGate gate;
     private final Function<String, String> projectState;
+    private final Predicate<String> projectTeamActive;
     private final SecureRandom random = new SecureRandom();
 
     public LogTicketService(Store store, Clock clock, RunAccess runAccess) {
@@ -51,32 +53,43 @@ public final class LogTicketService implements LogTicketAuthenticator {
 
     public LogTicketService(Store store, Clock clock, RunAccess runAccess, ProjectLifecycleGate gate,
                             Function<String, String> projectState) {
+        this(store, clock, runAccess, gate, projectState, projectId -> true);
+    }
+
+    public LogTicketService(Store store, Clock clock, RunAccess runAccess, ProjectLifecycleGate gate,
+                            Function<String, String> projectState, Predicate<String> projectTeamActive) {
         this.store = store;
         this.clock = clock;
         this.runAccess = runAccess;
         this.gate = gate;
         this.projectState = projectState;
+        this.projectTeamActive = projectTeamActive;
     }
 
     /** Issues a ticket bound to the request's original auth_version. */
     public IssuedTicket issue(String ownerId, long authVersion, String projectId, String runId) {
-        ProjectLifecycleGate.Lease lease = null;
-        try {
-            if (gate != null) {
-                lease = gate.tryAcquire(projectId).orElseThrow(
-                    () -> new ApiException("PROJECT_BUSY", 409, "Project is busy"));
-            }
+        if (!runAccess.check(ownerId, projectId, runId)) {
+            throw new ApiException("RUN_NOT_FOUND", 404, "Run not found");
+        }
+        return issueTicket(ownerId, authVersion, projectId, runId);
+    }
+
+    /** The caller must authorize the viewer and verify that the Run belongs to the project. */
+    public IssuedTicket issueForAuthorizedViewer(String viewerUserId, long authVersion, String projectId, String runId) {
+        return issueTicket(viewerUserId, authVersion, projectId, runId);
+    }
+
+    private IssuedTicket issueTicket(String userId, long authVersion, String projectId, String runId) {
+        try (var lease = acquireProject(projectId)) {
+            requireProjectTeamActive(projectId);
             if (projectState != null && "DELETING".equals(projectState.apply(projectId))) {
                 throw new ApiException("PROJECT_LOCKED", 409, "Project is locked");
-            }
-            if (!runAccess.check(ownerId, projectId, runId)) {
-                throw new ApiException("RUN_NOT_FOUND", 404, "Run not found");
             }
             byte[] raw = new byte[32];
             random.nextBytes(raw);
             String ticket = Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
             Instant expiresAt = clock.instant().plus(TICKET_TTL);
-            boolean inserted = store.insert(new TicketRecord(sha256Hex(ticket), ownerId, authVersion,
+            boolean inserted = store.insert(new TicketRecord(sha256Hex(ticket), userId, authVersion,
                 projectId, runId, expiresAt, null));
             if (!inserted) {
                 // The password changed between the HTTP authentication and this issuance: never
@@ -84,10 +97,20 @@ public final class LogTicketService implements LogTicketAuthenticator {
                 throw new ApiException("UNAUTHENTICATED", 401, "Authentication required");
             }
             return new IssuedTicket(ticket, expiresAt);
-        } finally {
-            if (lease != null) {
-                lease.close();
-            }
+        }
+    }
+
+    private ProjectLifecycleGate.Lease acquireProject(String projectId) {
+        if (gate == null) return () -> {};
+        return gate.tryAcquire(projectId).orElseThrow(() -> {
+            requireProjectTeamActive(projectId);
+            return new ApiException("PROJECT_BUSY", 409, "Project is busy");
+        });
+    }
+
+    private void requireProjectTeamActive(String projectId) {
+        if (!projectTeamActive.test(projectId)) {
+            throw new ApiException("ENTRY_NOT_FOUND", 404, "Entry not found");
         }
     }
 

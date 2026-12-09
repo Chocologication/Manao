@@ -125,4 +125,19 @@ class LogTicketServiceTest {
             });
         assertThat(store.tickets).isEmpty();
     }
+
+    @Test
+    void inactiveTeamRejectsBothIssuersBeforePersistingATicket() {
+        service = new LogTicketService(store, clock, (owner, project, run) -> true,
+            new com.manao.poc4.project.ProjectLifecycleGate(), project -> "DELETING", project -> false);
+        for (Runnable issue : java.util.List.<Runnable>of(
+            () -> service.issue(ALICE, 4L, PROJECT, RUN),
+            () -> service.issueForAuthorizedViewer("captain", 7L, PROJECT, RUN))) {
+            assertThatThrownBy(issue::run).isInstanceOfSatisfying(ApiException.class, ex -> {
+                assertThat(ex.code()).isEqualTo("ENTRY_NOT_FOUND");
+                assertThat(ex.status()).isEqualTo(404);
+            });
+        }
+        assertThat(store.tickets).isEmpty();
+    }
 }

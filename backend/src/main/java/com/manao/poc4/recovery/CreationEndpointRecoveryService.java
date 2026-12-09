@@ -4,6 +4,7 @@ import com.manao.poc4.kubernetes.PublicEndpointGateway;
 import com.manao.poc4.project.ProjectLifecycleGate;
 import com.manao.poc4.project.ProjectRuntimeStore;
 import com.manao.poc4.project.ProjectService;
+import com.manao.poc4.team.TeamActivityGuard;
 import java.util.ArrayList;
 import java.util.List;
 import org.slf4j.Logger;
@@ -47,15 +48,23 @@ public final class CreationEndpointRecoveryService implements ApplicationListene
     private final ProjectService projects;
     private final ProvisioningContinuation provisioning;
     private final ProjectLifecycleGate lifecycle;
+    private final TeamActivityGuard teams;
 
     public CreationEndpointRecoveryService(ProjectRuntimeStore store, PublicEndpointGateway endpoints,
                                            ProjectService projects, ProvisioningContinuation provisioning,
                                            ProjectLifecycleGate lifecycle) {
+        this(store, endpoints, projects, provisioning, lifecycle, null);
+    }
+
+    public CreationEndpointRecoveryService(ProjectRuntimeStore store, PublicEndpointGateway endpoints,
+                                           ProjectService projects, ProvisioningContinuation provisioning,
+                                           ProjectLifecycleGate lifecycle, TeamActivityGuard teams) {
         this.store = store;
         this.endpoints = endpoints;
         this.projects = projects;
         this.provisioning = provisioning;
         this.lifecycle = lifecycle;
+        this.teams = teams;
     }
 
     /** Startup hook: one scan, fully guarded so a failing scan never breaks the startup. */
@@ -100,7 +109,8 @@ public final class CreationEndpointRecoveryService implements ApplicationListene
     /** Re-reads under the lease: another recovery loop or the user may have settled the row. */
     private boolean isStillCreating(ProjectRuntimeStore.PendingEndpoint pending) {
         ProjectService.Project current = projects.get(pending.ownerId(), pending.projectId()).orElse(null);
-        return current != null && STATE_CREATING.equals(current.state());
+        return current != null && STATE_CREATING.equals(current.state())
+            && (teams == null || teams.isProjectTeamActive(pending.projectId()));
     }
 
     private void advance(ProjectRuntimeStore.PendingEndpoint pending, List<String> confirmed,

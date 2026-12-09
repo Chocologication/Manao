@@ -118,7 +118,7 @@ public final class AgentLiveOutput implements AutoCloseable {
                 throw new ApiException("AI_LIVE_SUBSCRIPTION_LIMIT", 429, "Live subscription limit reached");
             if (closed || subscriptions.size() >= MAX_SUBSCRIPTIONS)
                 throw new ApiException("AI_LIVE_SENDERS_BUSY", 503, "Live senders are busy");
-            var subscription = new Subscription(taskId, cache.get(taskId));
+            var subscription = new Subscription(taskId, task.projectId(), cache.get(taskId));
             if (revoker != null && userId != null) {
                 subscription.registration = revoker.register(userId, authVersion,
                     () -> revokeSubscription(subscription));
@@ -206,6 +206,17 @@ public final class AgentLiveOutput implements AutoCloseable {
             subscription.detached = true; subscription.latest = null; monitor.notifyAll();
         }
         closeRegistration(subscription);
+    }
+
+    public void detachProject(String projectId) {
+        synchronized (monitor) {
+            for (var subscription : subscriptions) {
+                if (projectId.equals(subscription.projectId)) {
+                    cache.remove(subscription.taskId);
+                    detach(subscription);
+                }
+            }
+        }
     }
 
     /**
@@ -328,6 +339,7 @@ public final class AgentLiveOutput implements AutoCloseable {
     private record Snapshot(long revision, String json) { }
     private static final class Subscription {
         final String taskId;
+        final String projectId;
         final SseEmitter emitter = new SseEmitter(LIFETIME.toMillis());
         final long created = System.nanoTime();
         Snapshot latest;
@@ -338,7 +350,11 @@ public final class AgentLiveOutput implements AutoCloseable {
         UserSessionRevoker.Registration registration;
         long sendingSince;
         long nextHeartbeat;
-        Subscription(String taskId, Snapshot initial) { this.taskId = taskId; this.latest = initial; }
+        Subscription(String taskId, String projectId, Snapshot initial) {
+            this.taskId = taskId;
+            this.projectId = projectId;
+            this.latest = initial;
+        }
     }
     @Override public void close() {
         java.util.List<Subscription> snapshot;

@@ -84,10 +84,10 @@ public final class RunObservationService {
         // lose a persisted stop intent on the way (a run stopped before a backend restart is
         // re-stopped here instead of being resurrected into RUNNING).
         if (run.state() == RunState.RECOVERING) {
-            boolean stopIntent = "USER_STOPPED".equals(run.terminationIntent());
+            boolean stopIntent = RunStateReducer.isStopIntent(run.terminationIntent());
             if (observation.kind() == ObservationKind.MISSING) {
                 if (stopIntent) {
-                    settleAndComplete(run, RunState.CANCELLED, "USER_STOPPED", null, null);
+                    observeStopping(run, observation);
                 } else {
                     // Job does not exist; safe to mark as FAILED now.
                     settleAndComplete(run, RunState.FAILED, "START_FAILED", null, null);
@@ -98,6 +98,9 @@ public final class RunObservationService {
                 return; // UNKNOWN or IDENTITY_MISMATCH keep RECOVERING; nothing is guessed.
             }
             if (stopIntent) {
+                if (observeStopping(run, observation)) {
+                    return;
+                }
                 // A persisted stop intent always wins recovery. Re-drive deletion when the Job
                 // is still running, and keep STOPPING while terminal evidence/log cleanup settles.
                 if (observation.facts().running()) {
@@ -147,8 +150,8 @@ public final class RunObservationService {
             }
         }
         RunRecord settled = run;
-        RunStateReducer.settleOutcome(isServiceRun(settled), stopRequested(settled), settled.firstReadyAt() != null,
-                job, observation.receipt())
+        RunStateReducer.settleOutcome(isServiceRun(settled), stopRequested(settled), settled.terminationIntent(),
+                settled.firstReadyAt() != null, job, observation.receipt())
             .ifPresent(outcome -> settleAndComplete(settled, outcome.state(), outcome.terminationReason(),
                 job.exitCode(), job));
     }
@@ -158,19 +161,21 @@ public final class RunObservationService {
      * with no active matching Pod (a Job 404 alone is not enough), or the verified termination of
      * the claimed application. Unknown, forbidden or mismatched facts keep STOPPING.
      */
-    private void observeStopping(RunRecord run, JobCoordinator.JobObservation observation) {
+    private boolean observeStopping(RunRecord run, JobCoordinator.JobObservation observation) {
         if (observation.kind() == ObservationKind.MISSING) {
-            settleAndComplete(run, RunState.CANCELLED, "USER_STOPPED", null, null);
-            return;
+            settleAndComplete(run, RunState.CANCELLED,
+                RunStateReducer.resolveStopTerminationReason(run.terminationIntent()), null, null);
+            return true;
         }
         if (observation.kind() != ObservationKind.FOUND) {
-            return; // Unknown/Forbidden keep STOPPING for the next scan.
+            return false;
         }
         JobCoordinator.JobFacts job = observation.facts();
-        RunStateReducer.settleOutcome(isServiceRun(run), true, run.firstReadyAt() != null,
-                job, observation.receipt())
-            .ifPresent(outcome -> settleAndComplete(run, outcome.state(), outcome.terminationReason(),
-                job.exitCode(), job));
+        var outcome = RunStateReducer.settleOutcome(isServiceRun(run), true, run.terminationIntent(),
+            run.firstReadyAt() != null, job, observation.receipt());
+        outcome.ifPresent(value -> settleAndComplete(run, value.state(), value.terminationReason(),
+            job.exitCode(), job));
+        return outcome.isPresent();
     }
 
     /**
@@ -201,7 +206,7 @@ public final class RunObservationService {
     }
 
     private static boolean stopRequested(RunRecord run) {
-        return run.state() == RunState.STOPPING || "USER_STOPPED".equals(run.terminationIntent());
+        return run.state() == RunState.STOPPING || RunStateReducer.isStopIntent(run.terminationIntent());
     }
 
     private static String jobRef(RunRecord run) {

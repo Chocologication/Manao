@@ -16,6 +16,9 @@ import java.util.Optional;
  * reasons. No caller keeps a second copy of these branches.</p>
  */
 public final class RunStateReducer {
+    private static final String USER_STOPPED = "USER_STOPPED";
+    static final String TEAM_DISBANDED = "TEAM_DISBANDED";
+
     public enum Event {
         JOB_STARTED, JOB_SUCCEEDED, JOB_FAILED, JOB_DEADLINE_EXCEEDED,
         USER_STOP_REQUESTED, STOP_CONFIRMED, START_FAILED, RECOVERY_ENTERED, RECOVERY_FAILED_MISMATCH
@@ -36,22 +39,38 @@ public final class RunStateReducer {
             Event.USER_STOP_REQUESTED, new Outcome(RunState.STOPPING, null),
             Event.RECOVERY_ENTERED, new Outcome(RunState.RECOVERING, null)),
         RunState.STOPPING, Map.of(
-            Event.STOP_CONFIRMED, new Outcome(RunState.CANCELLED, "USER_STOPPED"),
+            Event.STOP_CONFIRMED, new Outcome(RunState.CANCELLED, USER_STOPPED),
             Event.RECOVERY_ENTERED, new Outcome(RunState.RECOVERING, null)),
         RunState.RECOVERING, Map.of(
             Event.JOB_STARTED, new Outcome(RunState.RUNNING, null),
             Event.JOB_SUCCEEDED, new Outcome(RunState.SUCCEEDED, "BUILD_SUCCEEDED"),
             Event.JOB_FAILED, new Outcome(RunState.FAILED, "BUILD_FAILED"),
             Event.JOB_DEADLINE_EXCEEDED, new Outcome(RunState.TIMED_OUT, "TIME_LIMIT_EXCEEDED"),
-            Event.STOP_CONFIRMED, new Outcome(RunState.CANCELLED, "USER_STOPPED"),
+            Event.STOP_CONFIRMED, new Outcome(RunState.CANCELLED, USER_STOPPED),
             Event.RECOVERY_FAILED_MISMATCH, new Outcome(RunState.FAILED, "RECOVERY_FAILED")));
 
     private RunStateReducer() { }
 
     public static Optional<Outcome> reduce(RunState state, Event event) {
+        return reduce(state, event, null);
+    }
+
+    public static Optional<Outcome> reduce(RunState state, Event event, String stopIntent) {
         Map<Event, Outcome> allowed = TRANSITIONS.get(state);
         if (allowed == null) return Optional.empty();
-        return Optional.ofNullable(allowed.get(event));
+        Outcome outcome = allowed.get(event);
+        if (outcome != null && event == Event.STOP_CONFIRMED) {
+            return Optional.of(new Outcome(outcome.state(), resolveStopTerminationReason(stopIntent)));
+        }
+        return Optional.ofNullable(outcome);
+    }
+
+    public static boolean isStopIntent(String terminationIntent) {
+        return USER_STOPPED.equals(terminationIntent) || TEAM_DISBANDED.equals(terminationIntent);
+    }
+
+    public static String resolveStopTerminationReason(String terminationIntent) {
+        return TEAM_DISBANDED.equals(terminationIntent) ? TEAM_DISBANDED : USER_STOPPED;
     }
 
     /**
@@ -62,9 +81,17 @@ public final class RunStateReducer {
      */
     public static Optional<Outcome> settleOutcome(boolean serviceRun, boolean stopRequested, boolean readyRecorded,
                                                   JobCoordinator.JobFacts facts, RunExecutionReceipt receipt) {
+        return settleOutcome(serviceRun, stopRequested, stopRequested ? USER_STOPPED : null, readyRecorded,
+            facts, receipt);
+    }
+
+    public static Optional<Outcome> settleOutcome(boolean serviceRun, boolean stopRequested, String stopIntent,
+                                                  boolean readyRecorded, JobCoordinator.JobFacts facts,
+                                                  RunExecutionReceipt receipt) {
+        String stopReason = resolveStopTerminationReason(stopIntent);
         if (facts == null) {
             if (stopRequested) {
-                return Optional.of(new Outcome(RunState.CANCELLED, "USER_STOPPED"));
+                return Optional.of(new Outcome(RunState.CANCELLED, stopReason));
             }
             return Optional.empty();
         }
@@ -91,14 +118,14 @@ public final class RunStateReducer {
                     Optional.of(new Outcome(RunState.TIMED_OUT, "TIME_LIMIT_EXCEEDED"));
                 case RunExecutionReceipt.STATE_STARTUP_TIMED_OUT ->
                     Optional.of(new Outcome(RunState.TIMED_OUT, "STARTUP_TIME_LIMIT_EXCEEDED"));
-                case RunExecutionReceipt.STATE_EXITED -> "USER_STOPPED".equals(receipt.reason())
-                    ? Optional.of(new Outcome(RunState.CANCELLED, "USER_STOPPED"))
+                case RunExecutionReceipt.STATE_EXITED -> USER_STOPPED.equals(receipt.reason())
+                    ? Optional.of(new Outcome(RunState.CANCELLED, stopReason))
                     : Optional.of(new Outcome(RunState.FAILED, "APPLICATION_EXITED"));
                 case RunExecutionReceipt.STATE_CLAIMED, RunExecutionReceipt.STATE_READY -> facts.applicationTerminated()
                     // A stale pre-termination receipt carries no exit reason: the persisted stop
-                    // intent decides between a user stop and an unexpected application exit.
+                    // intent decides between a stop and an unexpected application exit.
                     ? Optional.of(stopRequested
-                        ? new Outcome(RunState.CANCELLED, "USER_STOPPED")
+                        ? new Outcome(RunState.CANCELLED, stopReason)
                         : new Outcome(RunState.FAILED, "APPLICATION_EXITED"))
                     : Optional.empty();
                 default -> Optional.empty(); // DENIED or unknown: the claim owner decides the outcome
@@ -106,7 +133,7 @@ public final class RunStateReducer {
         }
         if (facts.applicationTerminated()) {
             return stopRequested
-                ? Optional.of(new Outcome(RunState.CANCELLED, "USER_STOPPED"))
+                ? Optional.of(new Outcome(RunState.CANCELLED, stopReason))
                 : Optional.of(new Outcome(RunState.FAILED, "APPLICATION_EXITED"));
         }
         return Optional.empty();

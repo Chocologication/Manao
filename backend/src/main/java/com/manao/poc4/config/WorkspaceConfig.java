@@ -15,6 +15,11 @@ import com.manao.poc4.project.ProjectRuntimeStore;
 import com.manao.poc4.project.ProjectService;
 import com.manao.poc4.recovery.CreationEndpointRecoveryService;
 import com.manao.poc4.recovery.ProjectRecoveryService;
+import com.manao.poc4.team.JdbcTeamStore;
+import com.manao.poc4.team.TeamActivityGuard;
+import com.manao.poc4.team.TeamCleanupReconciler;
+import com.manao.poc4.team.TeamMaterialBlobStore;
+import com.manao.poc4.workspace.WorkspaceJdbcStore;
 import com.manao.poc4.workspace.Ed25519Keys;
 import com.manao.poc4.log.RunLogService;
 import com.manao.poc4.workspace.WorkspaceAgent;
@@ -29,6 +34,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 import java.time.Clock;
 import java.time.Duration;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -211,7 +217,7 @@ public class WorkspaceConfig {
                                                           org.springframework.beans.factory.ObjectProvider<WorkspacePortForwardManager> bridges,
                                                           ProjectLifecycleGate lifecycle,
                                                           ProjectRuntimeStore runtimeStore,
-                                                          ProjectDependencies dependencies) {
+                                                          ProjectDependencies dependencies, TeamActivityGuard teams) {
         WorkspacePortForwardManager manager = bridges.getIfAvailable();
         // 6A: the workspace bridge must exist before the first template write and dies with the project.
         ProjectProvisioningService.WorkspaceBridge bridge = manager == null ? null
@@ -223,21 +229,58 @@ public class WorkspaceConfig {
         return new ProjectProvisioningService(store, gateway, workspace, factory,
             new WorkspaceTemplate(), publicKeyBase64, bridge,
             com.manao.poc4.project.ProvisioningDiagnosticHold.fromEnvironment(), 240, 500, lifecycle,
-            runtimeStore, dependencies);
+            runtimeStore, dependencies, teams);
     }
 
     @Bean
     ProjectCleanupService projectCleanupService(ProjectDeletionRepository deletions, ProjectLifecycleGate lifecycle,
                                                 KubernetesGateway gateway, WorkspaceStore store,
-                                                org.springframework.beans.factory.ObjectProvider<WorkspacePortForwardManager> bridges,
-                                                org.springframework.beans.factory.ObjectProvider<com.manao.poc4.log.RunLogIngestor> logs,
-                                                org.springframework.beans.factory.ObjectProvider<com.manao.poc4.log.RunLogService> logService,
-                                                org.springframework.beans.factory.ObjectProvider<com.manao.poc4.log.RunLogWebSocketHandler> logSockets,
-                                                org.springframework.beans.factory.ObjectProvider<com.manao.poc4.terminal.TerminalWebSocketHandler> terminalSockets) {
-        return new ProjectCleanupService(deletions, lifecycle,
-            new ProjectRuntimeCleaner(bridges.getIfAvailable(), logs.getIfAvailable(), logService.getIfAvailable(),
-                logSockets.getIfAvailable(), terminalSockets.getIfAvailable()),
-            gateway, store);
+                                                ProjectRuntimeCleaner runtime) {
+        return new ProjectCleanupService(deletions, lifecycle, runtime, gateway, store);
+    }
+
+    @Bean
+    ProjectRuntimeCleaner projectRuntimeCleaner(ObjectProvider<WorkspacePortForwardManager> bridges,
+        ObjectProvider<com.manao.poc4.log.RunLogIngestor> logs, ObjectProvider<RunLogService> logService,
+        ObjectProvider<com.manao.poc4.log.RunLogWebSocketHandler> logSockets,
+        ObjectProvider<com.manao.poc4.terminal.TerminalWebSocketHandler> terminalSockets) {
+        return new ProjectRuntimeCleaner(bridges.getIfAvailable(), logs.getIfAvailable(), logService.getIfAvailable(),
+            logSockets.getIfAvailable(), terminalSockets.getIfAvailable());
+    }
+
+    @Bean
+    TeamCleanupReconciler teamCleanupReconciler(org.springframework.jdbc.core.JdbcTemplate jdbc,
+        JdbcTeamStore teams, TeamMaterialBlobStore blobs, com.manao.poc4.share.JdbcRunShareStore shares,
+        ProjectDeletionRepository deletions, WorkspaceJdbcStore workspace, ProjectLifecycleGate lifecycle,
+        ProjectRuntimeCleaner runtime, KubernetesGateway gateway, com.manao.poc4.run.RunService runs,
+        com.manao.poc4.ai.AgentTaskStore taskStore,
+        ObjectProvider<com.manao.poc4.ai.AgentTaskService> tasks,
+        ObjectProvider<com.manao.poc4.log.RunLogWebSocketHandler> logSockets,
+        ObjectProvider<com.manao.poc4.terminal.TerminalWebSocketHandler> terminals,
+        ObjectProvider<com.manao.poc4.ai.studio.StudioService> studio,
+        ObjectProvider<com.manao.poc4.ai.studio.StudioController> studioStreams,
+        ObjectProvider<com.manao.poc4.ai.AgentLiveOutput> agentOutput,
+        ObjectProvider<com.manao.poc4.ai.AgentConversationStore> conversations) {
+        return new TeamCleanupReconciler(jdbc, teams, blobs, shares, deletions, workspace, lifecycle,
+            runtime, gateway, runs, tasks::getIfAvailable, taskStore::hasLiveToolClaims, (projectId, runIds) -> {
+                disconnect(() -> logSockets.ifAvailable(handler -> handler.closeProject(projectId)));
+                disconnect(() -> terminals.ifAvailable(handler -> {
+                    handler.closeProject(projectId);
+                    runIds.forEach(handler::closeRun);
+                }));
+                disconnect(() -> studio.ifAvailable(service -> service.cancelProjectChats(projectId)));
+                disconnect(() -> studioStreams.ifAvailable(controller -> controller.closeProjectStreams(projectId)));
+                disconnect(() -> agentOutput.ifAvailable(output -> output.detachProject(projectId)));
+                disconnect(() -> conversations.ifAvailable(store -> store.abortProjectCompactions(projectId)));
+            });
+    }
+
+    private static void disconnect(Runnable action) {
+        try {
+            action.run();
+        } catch (RuntimeException ex) {
+            org.slf4j.LoggerFactory.getLogger(WorkspaceConfig.class).warn("Team stream cleanup will retry", ex);
+        }
     }
 
     @Bean
@@ -256,9 +299,9 @@ public class WorkspaceConfig {
                                                                     com.manao.poc4.kubernetes.PublicEndpointGateway endpoints,
                                                                     ProjectService projects,
                                                                     ProjectProvisioningService provisioning,
-                                                                    ProjectLifecycleGate lifecycle) {
+                                                                    ProjectLifecycleGate lifecycle, TeamActivityGuard teams) {
         return new CreationEndpointRecoveryService(store, endpoints, projects,
-            provisioning::provision, lifecycle);
+            provisioning::provision, lifecycle, teams);
     }
 
     @Bean
@@ -358,14 +401,14 @@ public class WorkspaceConfig {
     @Bean
     com.manao.poc4.log.LogTicketService logTicketService(com.manao.poc4.log.JdbcLogStore store,
                                                          com.manao.poc4.run.RunStore runStore,
-                                                         ProjectLifecycleGate lifecycle) {
+                                                         ProjectLifecycleGate lifecycle, TeamActivityGuard teams) {
         return new com.manao.poc4.log.LogTicketService(store, Clock.systemUTC(),
             (ownerId, projectId, runId) -> runStore.findRunForOwner(ownerId, projectId, runId).isPresent(),
             lifecycle,
             projectId -> {
                 com.manao.poc4.run.RunStore.ProjectRecord project = runStore.findProject(projectId);
                 return project == null ? null : project.state();
-            });
+            }, teams::isProjectTeamActive);
     }
 
     @Bean
@@ -375,8 +418,8 @@ public class WorkspaceConfig {
 
     @Bean
     com.manao.poc4.terminal.TerminalSessionService terminalSessionService(
-        com.manao.poc4.terminal.JdbcTerminalStore store, com.manao.poc4.run.RunStore runStore) {
-        return new com.manao.poc4.terminal.TerminalSessionService(store, runStore, Clock.systemUTC());
+        com.manao.poc4.terminal.JdbcTerminalStore store, com.manao.poc4.run.RunStore runStore, TeamActivityGuard teams) {
+        return new com.manao.poc4.terminal.TerminalSessionService(store, runStore, Clock.systemUTC(), teams);
     }
 
     @Bean

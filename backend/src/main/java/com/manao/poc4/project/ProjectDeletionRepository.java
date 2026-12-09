@@ -1,6 +1,7 @@
 package com.manao.poc4.project;
 
 import com.manao.poc4.config.SecurityConfig;
+import com.manao.poc4.team.TeamActivityGuard;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
@@ -9,6 +10,7 @@ import org.springframework.context.annotation.Conditional;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @Component
@@ -23,6 +25,7 @@ public class ProjectDeletionRepository {
     public ProjectDeletionRepository(JdbcTemplate jdbc, PlatformTransactionManager transactions) {
         this.jdbc = jdbc;
         this.transaction = new TransactionTemplate(transactions);
+        this.transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
     }
 
     ProjectDeletionRepository() {
@@ -56,6 +59,28 @@ public class ProjectDeletionRepository {
             ORDER BY r.created_at
             """,
             (rs, row) -> rs.getString(1), projectId, ownerId);
+    }
+
+    /** Projects enter DELETING only after their active Run and AgentTask have settled. */
+    public BeginDeletion beginForTeamCleanup(String teamId, String projectId) {
+        return transaction.execute(status -> {
+            var states = jdbc.queryForList("SELECT state FROM project WHERE id = ? AND team_id = ? FOR UPDATE",
+                String.class, projectId, teamId);
+            if (states.isEmpty()) return BeginDeletion.NOT_FOUND;
+            if (new TeamActivityGuard(jdbc).isProjectTeamActive(projectId)) return BeginDeletion.BUSY;
+            if (hasActiveRun(projectId)) return BeginDeletion.ACTIVE_RUN;
+            if (hasActiveAgentTask(projectId)) return BeginDeletion.BUSY;
+            if ("DELETING".equals(states.get(0))) return BeginDeletion.RESUMED;
+            stampDeleting(projectId);
+            return BeginDeletion.STARTED;
+        });
+    }
+
+    public List<String> runIdsForTeamCleanup(String teamId, String projectId) {
+        return jdbc.queryForList("""
+            SELECT r.id FROM run r JOIN project p ON p.id = r.project_id
+            WHERE p.id = ? AND p.team_id = ? ORDER BY r.created_at, r.id
+            """, String.class, projectId, teamId);
     }
 
     private BeginDeletion evaluate(String ownerId, String projectId, boolean mutate) {

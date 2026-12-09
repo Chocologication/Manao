@@ -4,6 +4,7 @@ import static com.manao.poc4.ai.AgentConversationContracts.*;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.manao.poc4.api.ApiException;
+import com.manao.poc4.team.TeamActivityGuard;
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Clock;
@@ -30,6 +31,7 @@ public final class AgentConversationStore {
     private final Clock clock;
     private final AgentTaskStore tasks;
     private final AgentAttachmentService attachments;
+    private final TeamActivityGuard teamActivity;
 
     public AgentConversationStore(JdbcTemplate jdbc, PlatformTransactionManager transactions, Clock clock,
                                   AgentTaskStore tasks) {
@@ -45,6 +47,7 @@ public final class AgentConversationStore {
         this.clock = clock;
         this.tasks = tasks;
         this.attachments = attachments;
+        this.teamActivity = new TeamActivityGuard(jdbc);
     }
 
     public ConversationView create(String ownerId, String projectId, CreateConversationRequest request) {
@@ -187,6 +190,7 @@ public final class AgentConversationStore {
         return transaction.execute(status -> {
             requireProject(ownerId, projectId, true);
             var current = lockCompaction(conversationId, projectId);
+            teamActivity.requireProjectTeamActive(projectId);
             if (request.requestId().equals(current.requestId())) {
                 if (request.expectedHeadSeq() != current.baseSeq()) throw conflict();
                 return new CompactionAdmission(detail(ownerId, projectId, conversationId), false);
@@ -281,11 +285,20 @@ public final class AgentConversationStore {
         });
     }
 
+    public void abortProjectCompactions(String projectId) {
+        jdbc.update("""
+            UPDATE agent_conversation
+            SET compact_state='FAILED',compact_failure_code='AI_CONTEXT_COMPACTION_FAILED',updated_at=?
+            WHERE project_id=? AND compact_state='RUNNING'
+            """, Timestamp.from(clock.instant()), projectId);
+    }
+
     private CompactRow requireCompaction(String conversationId, String requestId, long baseSeq, String instanceId, boolean terminalAllowed) {
         if (instanceId == null || instanceId.isBlank() || instanceId.length() > 64) throw invalid();
         var row = lockCompaction(conversationId, null);
         if (!requestId.equals(row.requestId()) || baseSeq != row.baseSeq() || (!terminalAllowed && !"RUNNING".equals(row.state()))
             || (row.instanceId() != null && !instanceId.equals(row.instanceId()))) throw conflict();
+        if ("RUNNING".equals(row.state())) teamActivity.requireProjectTeamActive(row.projectId());
         if (row.instanceId() == null) {
             if (!"RUNNING".equals(row.state())) throw conflict();
             jdbc.update("UPDATE agent_conversation SET compact_worker_instance=? WHERE id=? AND compact_worker_instance IS NULL", instanceId, conversationId);
@@ -298,9 +311,11 @@ public final class AgentConversationStore {
         if (projects.isEmpty() || (expectedProject != null && !expectedProject.equals(projects.get(0)))) throw missing();
         jdbc.queryForObject("SELECT id FROM project WHERE id=? FOR UPDATE", String.class, projects.get(0));
         return jdbc.queryForObject("SELECT head_seq,header_json,compact_request_id,compact_base_seq,compact_state,compact_worker_instance FROM agent_conversation WHERE id=? FOR UPDATE",
-            (rs, i) -> new CompactRow(rs.getLong(1), parse(rs.getString(2)), rs.getString(3), rs.getLong(4), rs.getString(5), rs.getString(6)), conversationId);
+            (rs, i) -> new CompactRow(rs.getLong(1), parse(rs.getString(2)), rs.getString(3), rs.getLong(4),
+                rs.getString(5), rs.getString(6), projects.get(0)), conversationId);
     }
-    private record CompactRow(long head, JsonNode header, String requestId, long baseSeq, String state, String instanceId) { }
+    private record CompactRow(long head, JsonNode header, String requestId, long baseSeq, String state,
+                              String instanceId, String projectId) { }
 
     /** The complete attachment goal must fit both existing native and browser transport budgets. */
     static void validateAttachmentGoal(JsonNode entry,List<AgentAttachmentContracts.AttachmentRef> refs) {

@@ -5,6 +5,7 @@ import com.manao.poc4.auth.AuthContracts;
 import com.manao.poc4.persistence.RunState;
 import com.manao.poc4.run.RunRecord;
 import com.manao.poc4.run.RunStore;
+import com.manao.poc4.team.TeamActivityGuard;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
@@ -25,12 +26,18 @@ public final class TerminalSessionService implements TerminalTicketService {
     private final TerminalStore store;
     private final RunStore runStore;
     private final Clock clock;
+    private final TeamActivityGuard teamActivity;
     private final SecureRandom random = new SecureRandom();
 
     public TerminalSessionService(TerminalStore store, RunStore runStore, Clock clock) {
+        this(store, runStore, clock, null);
+    }
+
+    public TerminalSessionService(TerminalStore store, RunStore runStore, Clock clock, TeamActivityGuard teamActivity) {
         this.store = store;
         this.runStore = runStore;
         this.clock = clock;
+        this.teamActivity = teamActivity;
     }
 
     public record Reservation(String sessionId, String ticket, Instant expiresAt) { }
@@ -53,6 +60,7 @@ public final class TerminalSessionService implements TerminalTicketService {
         if (!"READY".equals(project.state())) {
             throw new ApiException("PROJECT_LOCKED", 409, "Project is locked");
         }
+        if (teamActivity != null) teamActivity.requireProjectTeamActive(projectId);
         Optional<RunRecord> activeRun = runStore.findActiveRun(projectId);
         boolean running = activeRun.isPresent() && activeRun.get().state() == RunState.RUNNING
             && activeRun.get().id().equals(runId);
@@ -86,6 +94,10 @@ public final class TerminalSessionService implements TerminalTicketService {
 
     public boolean settle(String sessionId, String state, String closeReason, Integer exitCode) {
         return store.settle(sessionId, state, closeReason, exitCode);
+    }
+
+    boolean isProjectTeamActive(String projectId) {
+        return teamActivity == null || teamActivity.isProjectTeamActive(projectId);
     }
 
     public void updateLiveRefs(String sessionId, String podRef, String containerRef) {

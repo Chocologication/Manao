@@ -313,6 +313,32 @@ class TerminalWebSocketTest {
     }
 
     @Test
+    void closeProjectRevokesOnlyItsOwnLiveTerminal() throws Exception {
+        TerminalWebSocketHandler handler = newHandler(session, liveTicket);
+        handler.closeProject("different-project");
+        assertThat(bridge.closed).isFalse();
+
+        handler.closeProject(PROJECT);
+        assertThat(bridge.closed).isTrue();
+        assertThat(session.closed.getCode()).isEqualTo(4403);
+        assertThat(store.sessions.values()).anySatisfy(record ->
+            assertThat(record.state()).isEqualTo("INTERRUPTED"));
+    }
+
+    @Test
+    void preissuedTicketCannotOpenPtyOnceProjectAccessIsRevoked() throws Exception {
+        var teamActivity = mock(com.manao.poc4.team.TeamActivityGuard.class);
+        when(teamActivity.isProjectTeamActive(PROJECT)).thenReturn(false);
+        sessionService = new TerminalSessionService(store, runStore, clock, teamActivity);
+
+        newHandler(session, liveTicket);
+
+        assertThat(bridge.opened).isFalse();
+        assertThat(session.closed.getCode()).isEqualTo(4403);
+        assertThat(store.sessions.values()).noneMatch(record -> "LIVE".equals(record.state()));
+    }
+
+    @Test
     void teardownAllSessionsSettlesActivePtyAndNeverReattaches() throws Exception {
         TerminalWebSocketHandler handler = newHandler(session, liveTicket);
         assertThat(bridge.opened).isTrue();

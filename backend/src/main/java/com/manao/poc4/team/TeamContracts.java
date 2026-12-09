@@ -23,6 +23,9 @@ public final class TeamContracts {
     public record InviteMemberRequest(@NotBlank @Size(max = 254) String identifier) {}
 
     @JsonIgnoreProperties(ignoreUnknown = false)
+    public record DisbandTeamRequest(@NotBlank @Size(max = 100) String confirmName) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = false)
     public record TeamSummary(String id, String name, String description, String captainId,
                               String role, String state, int memberCount, int taskCount, int materialCount,
                               Instant createdAt, Instant updatedAt) {}

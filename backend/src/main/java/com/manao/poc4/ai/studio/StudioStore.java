@@ -4,6 +4,7 @@ import static com.manao.poc4.ai.studio.StudioContracts.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.manao.poc4.api.ApiException;
+import com.manao.poc4.team.TeamActivityGuard;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.sql.Timestamp;
@@ -14,6 +15,7 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** Owner checks precede every conversation/turn read; JSON updates lock the durable turn. */
@@ -21,11 +23,18 @@ public final class StudioStore {
     public static final ObjectMapper JSON = new ObjectMapper();
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
+    private final TeamActivityGuard teamActivity;
     public StudioStore(JdbcTemplate jdbc, PlatformTransactionManager transactions) {
         this.jdbc = jdbc; tx = new TransactionTemplate(transactions);
+        tx.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+        teamActivity = new TeamActivityGuard(jdbc);
     }
     public void requireProject(String owner, String project) {
         if (!Boolean.TRUE.equals(jdbc.queryForObject("SELECT COUNT(*)>0 FROM project WHERE id=? AND owner_id=?", Boolean.class, project, owner))) throw missing();
+        teamActivity.requireProjectTeamActive(project);
+    }
+    boolean isProjectTeamActive(String project) {
+        return teamActivity.isProjectTeamActive(project);
     }
     public List<Conversation> conversations(String owner, String project) {
         requireProject(owner, project);
@@ -78,6 +87,7 @@ public final class StudioStore {
         String digest = hash(json(JSON.valueToTree(input)));
         return tx.execute(status -> {
             jdbc.queryForObject("SELECT id FROM assistant_conversation WHERE id=? FOR UPDATE", String.class, conversation);
+            teamActivity.requireProjectTeamActive(project);
             var existing = jdbc.query("SELECT request_digest,data_json FROM assistant_turn WHERE id=?", (rs, i) -> new String[]{rs.getString(1), rs.getString(2)}, input.id());
             if (!existing.isEmpty()) {
                 ObjectNode previous = parse(existing.get(0)[1]);

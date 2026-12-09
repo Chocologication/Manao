@@ -8,10 +8,14 @@ import com.manao.poc4.auth.UserStore;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.SynchronousQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -32,7 +36,8 @@ public final class StudioController implements WebMvcConfigurer, AutoCloseable {
     private final StudioApply apply;
     private final UserStore users;
     private final ThreadPoolExecutor streams = new ThreadPoolExecutor(0, 8, 30, TimeUnit.SECONDS, new SynchronousQueue<>(), r -> { var t = new Thread(r, "assistant-events"); t.setDaemon(true); return t; });
-    private final java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicInteger> subscriptions = new java.util.concurrent.ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, AtomicInteger> subscriptions = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, Set<ProjectStream>> projectStreams = new ConcurrentHashMap<>();
     private static final String READY = StudioController.class.getName() + ".ready";
     public StudioController(StudioStore store, StudioService service, StudioModelStore models, StudioAttachments attachments, StudioApply apply, UserStore users) {
         this.store = store; this.service = service; this.models = models; this.attachments = attachments; this.apply = apply; this.users = users;
@@ -62,35 +67,87 @@ public final class StudioController implements WebMvcConfigurer, AutoCloseable {
     @GetMapping(value = "/projects/{project}/assistant/turns/{turn}/events", produces = "text/event-stream")
     public ResponseEntity<SseEmitter> events(Authentication auth, @PathVariable String project, @PathVariable String turn, HttpServletRequest request, HttpServletResponse response) {
         service.get(auth.getName(), project, turn);
+        var identity = AuthContracts.identity(auth);
+        var counter = subscriptions.computeIfAbsent(identity.userId(), ignored -> new AtomicInteger());
+        if (counter.incrementAndGet() > 2) { counter.decrementAndGet(); throw new ApiException("AI_BUSY", 429, "Too many live conversations"); }
+        var emitter = new SseEmitter(30000L);
+        var stream = new ProjectStream(counter);
+        Runnable cleanup = () -> detachStream(project, stream);
+        emitter.onCompletion(cleanup); emitter.onTimeout(cleanup); emitter.onError(ex -> cleanup.run());
+        projectStreams.compute(project, (key, current) -> {
+            var group = current == null ? ConcurrentHashMap.<ProjectStream>newKeySet() : current;
+            group.add(stream);
+            return group;
+        });
+        try {
+            // Register first to cover a cleanup that commits during stream setup.
+            if (!store.isProjectTeamActive(project) || stream.closed.get()) {
+                throw new ApiException("PROJECT_LOCKED", 409, "Project is locked");
+            }
+        } catch (RuntimeException failure) {
+            cleanup.run();
+            throw failure;
+        }
         // The async interceptor flushes before ResponseEntity headers are applied.
         response.setContentType("text/event-stream;charset=UTF-8");
         response.setHeader("Cache-Control", "no-store");
         response.setHeader("X-Accel-Buffering", "no");
-        var identity = AuthContracts.identity(auth); var counter = subscriptions.computeIfAbsent(identity.userId(), ignored -> new java.util.concurrent.atomic.AtomicInteger());
-        if (counter.incrementAndGet() > 2) { counter.decrementAndGet(); throw new ApiException("AI_BUSY", 429, "Too many live conversations"); }
-        var emitter = new SseEmitter(30000L); var closed = new AtomicBoolean();
-        Runnable cleanup = () -> { if (closed.compareAndSet(false, true)) counter.decrementAndGet(); };
-        emitter.onCompletion(cleanup); emitter.onTimeout(cleanup); emitter.onError(ex -> cleanup.run());
-        var ready = new java.util.concurrent.CountDownLatch(1); request.setAttribute(READY, ready);
+        request.setAttribute(READY, stream.ready);
         try { streams.execute(() -> {
             try {
-                if (!ready.await(5, TimeUnit.SECONDS)) return;
+                if (!stream.ready.await(5, TimeUnit.SECONDS)) { emitter.complete(); return; }
                 long version = -1; long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(25);
-                while (!closed.get() && System.nanoTime() < until) {
+                while (!stream.closed.get() && System.nanoTime() < until) {
+                    if (!store.isProjectTeamActive(project)) break;
                     var account = users.findById(identity.userId());
                     if (account.isEmpty() || !account.get().enabled() || account.get().authVersion() != identity.authVersion()) { emitter.send(SseEmitter.event().name("auth.revoked").data("{}")); break; }
                     var data = service.get(identity.userId(), project, turn);
+                    if (stream.closed.get()) break;
                     if (data.path("version").asLong() != version) {
                         version = data.path("version").asLong(); emitter.send(SseEmitter.event().id(Long.toString(version)).name("snapshot").data(data));
                     }
                     if (!List.of("RUNNING", "STOPPING", "ATTENTION").contains(data.path("state").asText())) break;
-                    Thread.sleep(250);
+                    if (stream.detached.await(250, TimeUnit.MILLISECONDS)) break;
                 }
                 emitter.complete();
-            } catch (Exception ex) { emitter.completeWithError(ex); }
+            } catch (ApiException ex) {
+                if ("PROJECT_LOCKED".equals(ex.code())) emitter.complete();
+                else if (!stream.closed.get()) emitter.completeWithError(ex);
+            } catch (Exception ex) {
+                if (!stream.closed.get()) emitter.completeWithError(ex);
+            }
             finally { cleanup.run(); }
         }); } catch (java.util.concurrent.RejectedExecutionException busy) { cleanup.run(); throw new ApiException("AI_BUSY", 503, "Live senders are busy"); }
         return ResponseEntity.ok().header("Cache-Control", "no-store").header("X-Accel-Buffering", "no").body(emitter);
+    }
+
+    public void closeProjectStreams(String projectId) {
+        var group = projectStreams.remove(projectId);
+        if (group == null) return;
+        // Wake each sender to complete its emitter. The cleanup request stays independent of socket writes.
+        for (var stream : group) detachStream(projectId, stream);
+    }
+
+    private void detachStream(String projectId, ProjectStream stream) {
+        if (!stream.closed.compareAndSet(false, true)) return;
+        stream.ready.countDown();
+        stream.detached.countDown();
+        stream.subscriptions.decrementAndGet();
+        projectStreams.computeIfPresent(projectId, (key, group) -> {
+            group.remove(stream);
+            return group.isEmpty() ? null : group;
+        });
+    }
+
+    private static final class ProjectStream {
+        final AtomicBoolean closed = new AtomicBoolean();
+        final CountDownLatch ready = new CountDownLatch(1);
+        final CountDownLatch detached = new CountDownLatch(1);
+        final AtomicInteger subscriptions;
+
+        ProjectStream(AtomicInteger subscriptions) {
+            this.subscriptions = subscriptions;
+        }
     }
     @Override public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(new AsyncHandlerInterceptor() {

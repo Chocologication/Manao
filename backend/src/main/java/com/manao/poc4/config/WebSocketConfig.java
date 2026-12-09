@@ -8,6 +8,7 @@ import com.manao.poc4.log.RunLogWebSocketHandler;
 import com.manao.poc4.project.ProjectLifecycleGate;
 import com.manao.poc4.run.RunService;
 import com.manao.poc4.run.RunStore;
+import com.manao.poc4.team.TeamProjectAccessService;
 import com.manao.poc4.terminal.PtyBridge;
 import com.manao.poc4.terminal.TerminalSessionService;
 import com.manao.poc4.terminal.TerminalWebSocketHandler;
@@ -58,12 +59,13 @@ public class WebSocketConfig implements WebSocketConfigurer {
     RunLogWebSocketHandler runLogWebSocketHandler(RunLogService logService, LogTicketAuthenticator tickets,
                                                   RunService runService, RunStore runStore,
                                                   ProjectLifecycleGate lifecycle,
-                                                  UserSessionRevoker revoker, UserStore users) {
+                                                  UserSessionRevoker revoker, UserStore users,
+                                                  TeamProjectAccessService teamAccess) {
         return new RunLogWebSocketHandler(tickets, logService, runService::findSummaryById, Clock.systemUTC(),
             lifecycle, projectId -> {
                 RunStore.ProjectRecord project = runStore.findProject(projectId);
                 return project == null ? null : project.state();
-            }, revoker, users);
+            }, revoker, users, teamAccess::canStreamProjectLogs);
     }
 
     @Bean

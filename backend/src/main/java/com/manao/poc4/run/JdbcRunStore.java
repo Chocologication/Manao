@@ -2,6 +2,7 @@ package com.manao.poc4.run;
 
 import com.manao.poc4.persistence.DatabaseClock;
 import com.manao.poc4.persistence.RunState;
+import com.manao.poc4.team.TeamActivityGuard;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -15,6 +16,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** JDBC Run store; the generated active_run_marker enforces one active Run per project. */
@@ -30,6 +32,7 @@ public final class JdbcRunStore implements RunStore {
 
     private final JdbcTemplate jdbc;
     private final DatabaseClock clock;
+    private final TeamActivityGuard teamActivity;
     private final TransactionTemplate transaction;
 
     @org.springframework.beans.factory.annotation.Autowired
@@ -40,11 +43,13 @@ public final class JdbcRunStore implements RunStore {
     public JdbcRunStore(JdbcTemplate jdbc, DatabaseClock clock) {
         this.jdbc = jdbc;
         this.clock = clock;
+        this.teamActivity = new TeamActivityGuard(jdbc);
         DataSource dataSource = jdbc.getDataSource();
         if (dataSource == null) {
             throw new IllegalStateException("JdbcTemplate requires a DataSource");
         }
         this.transaction = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
+        this.transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
     }
 
     @Override public ProjectRecord findProjectForOwner(String ownerId, String projectId) {
@@ -109,6 +114,7 @@ public final class JdbcRunStore implements RunStore {
             if (!"READY".equals(state)) {
                 return InsertResult.PROJECT_LOCKED;
             }
+            teamActivity.requireProjectTeamActive(record.projectId());
             if (revision != record.requestedRevision()) {
                 return InsertResult.REVISION_CONFLICT;
             }
@@ -238,9 +244,12 @@ public final class JdbcRunStore implements RunStore {
     }
 
     @Override public boolean requestStop(String runId, String reason, long fencingToken) {
+        String allowedStates = RunStateReducer.TEAM_DISBANDED.equals(reason)
+            ? "(state IN ('STARTING', 'RUNNING', 'RECOVERING') "
+                + "OR (state = 'STOPPING' AND (termination_intent IS NULL OR termination_intent <> 'TEAM_DISBANDED')))"
+            : "state IN ('STARTING', 'RUNNING')";
         return jdbc.update("UPDATE run SET state = 'STOPPING', termination_intent = ?, " +
-                "version = version + 1, updated_at = ? WHERE id = ? AND state IN ('STARTING', 'RUNNING') " +
-                "AND fencing_token = ?",
+                "version = version + 1, updated_at = ? WHERE id = ? AND fencing_token = ? AND " + allowedStates,
             reason, Timestamp.from(clock.now()), runId, fencingToken) == 1;
     }
 

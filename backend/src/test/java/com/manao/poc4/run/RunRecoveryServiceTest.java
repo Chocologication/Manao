@@ -17,6 +17,9 @@ import java.util.List;
 import java.util.OptionalLong;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class RunRecoveryServiceTest {
     private static final String PROJECT = "prj-1";
@@ -247,9 +250,10 @@ class RunRecoveryServiceTest {
         assertThat(store.runs.get("run-orphan").terminationReason).isEqualTo("RECOVERY_FAILED");
     }
 
-    @Test
-    void aStopIntentSurvivesTheRestartAndIsNeverResurrectedIntoRunning() {
-        seedRun("run-stopping", RunState.STOPPING, "USER_STOPPED");
+    @ParameterizedTest
+    @ValueSource(strings = {"USER_STOPPED", "TEAM_DISBANDED"})
+    void aStopIntentSurvivesTheRestartAndIsNeverResurrectedIntoRunning(String intent) {
+        seedRun("run-stopping", RunState.STOPPING, intent);
         // The application container is still running when the backend comes back.
         coordinator.factsByRun.put("run-stopping", facts(true, false, false, false, null));
 
@@ -258,22 +262,43 @@ class RunRecoveryServiceTest {
         // The stop is re-driven (Job delete re-issued), the run returns to STOPPING and the
         // observation loop settles it; it is never resumed into RUNNING.
         assertThat(store.runs.get("run-stopping").state).isEqualTo(RunState.STOPPING.name());
-        assertThat(store.runs.get("run-stopping").terminationIntent).isEqualTo("USER_STOPPED");
+        assertThat(store.runs.get("run-stopping").terminationIntent).isEqualTo(intent);
         assertThat(coordinator.stopCalls).containsExactly("manao-run-run-stopping");
         assertThat(report.resumed()).isEmpty();
         assertThat(report.settled()).isEmpty();
     }
 
-    @Test
-    void aPersistedStopIntentSettlesCancelledWhenTheJobIsGone() {
-        seedRun("run-stopped", RunState.STOPPING, "USER_STOPPED");
+    @ParameterizedTest
+    @ValueSource(strings = {"USER_STOPPED", "TEAM_DISBANDED"})
+    void aPersistedStopIntentSettlesCancelledWhenTheJobIsGone(String intent) {
+        seedRun("run-stopped", RunState.STOPPING, intent);
         coordinator.observationKinds.put("run-stopped", JobCoordinator.ObservationKind.MISSING);
 
         RunRecoveryService.RecoveryReport report = service.recoverRuns();
 
         assertThat(report.settled()).containsExactly("run-stopped");
         assertThat(store.runs.get("run-stopped").state).isEqualTo(RunState.CANCELLED.name());
-        assertThat(store.runs.get("run-stopped").terminationReason).isEqualTo("USER_STOPPED");
+        assertThat(store.runs.get("run-stopped").terminationReason).isEqualTo(intent);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = RunState.class, names = {"STOPPING", "RECOVERING"})
+    void aTeamStopSettlesFromTheSupervisorExitReceipt(RunState state) {
+        String runId = "run-team-exited";
+        seedRun(runId, state, "TEAM_DISBANDED");
+        store.runs.get(runId).policyJson = RunControllerTest.servicePolicy().toJson();
+        coordinator.observationsByRun.put(runId, new JobCoordinator.JobObservation(
+            JobCoordinator.ObservationKind.FOUND,
+            new JobCoordinator.JobFacts(false, false, true, false, 143, "pod-web", "uid-web", false, true),
+            RunExecutionReceipt.parse("protocol=1\nprojectId=" + PROJECT + "\nrunId=" + runId
+                + "\npodUid=uid-web\nstate=EXITED\nreason=USER_STOPPED\n")));
+
+        RunRecoveryService.RecoveryReport report = service.recoverRuns();
+
+        assertThat(report.settled()).containsExactly(runId);
+        assertThat(report.resumed()).isEmpty();
+        assertThat(store.runs.get(runId).state).isEqualTo(RunState.CANCELLED.name());
+        assertThat(store.runs.get(runId).terminationReason).isEqualTo("TEAM_DISBANDED");
     }
 
     @Test
