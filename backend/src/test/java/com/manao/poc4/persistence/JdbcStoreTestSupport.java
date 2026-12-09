@@ -1,12 +1,22 @@
 package com.manao.poc4.persistence;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.MigrationVersion;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
@@ -21,6 +31,8 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 public final class JdbcStoreTestSupport implements AutoCloseable {
     private static final String DEFAULT_URL = "jdbc:mysql://127.0.0.1:3306/manao_poc4_test";
     private static final String DEFAULT_USER = "manao";
+    private static final String MIGRATION_PATH = "db/migration";
+    private static final Pattern VERSIONED_SQL = Pattern.compile("V([0-9]+(?:[._][0-9]+)*)__.+\\.sql");
 
     private final String schema;
     private final DataSource dataSource;
@@ -42,7 +54,32 @@ public final class JdbcStoreTestSupport implements AutoCloseable {
 
     public void migrateToLatest() {
         Flyway.configure().dataSource(dataSource)
-            .locations("classpath:db/migration").load().migrate();
+            .locations("classpath:" + MIGRATION_PATH).load().migrate();
+    }
+
+    public void assertAtLatestMigration() {
+        var highestSuccessful = jdbc().queryForList(
+                "SELECT version FROM flyway_schema_history WHERE success = 1 AND version IS NOT NULL", String.class)
+            .stream()
+            .map(MigrationVersion::fromVersion)
+            .max(Comparator.naturalOrder());
+        assertThat(highestSuccessful).as("highest successful Flyway migration").contains(latestMigrationOnClasspath());
+    }
+
+    private static MigrationVersion latestMigrationOnClasspath() {
+        try {
+            var resources = new PathMatchingResourcePatternResolver().getResources("classpath*:" + MIGRATION_PATH + "/**/V*__*.sql");
+            return Arrays.stream(resources)
+                .map(Resource::getFilename)
+                .filter(Objects::nonNull)
+                .map(VERSIONED_SQL::matcher)
+                .filter(matcher -> matcher.matches())
+                .map(matcher -> MigrationVersion.fromVersion(matcher.group(1)))
+                .max(Comparator.naturalOrder())
+                .orElseThrow(() -> new AssertionError("no versioned SQL migrations in " + MIGRATION_PATH));
+        } catch (IOException ex) {
+            throw new AssertionError("cannot enumerate SQL migrations in " + MIGRATION_PATH, ex);
+        }
     }
 
     @Override
@@ -77,7 +114,7 @@ public final class JdbcStoreTestSupport implements AutoCloseable {
         }
         try {
             var flyway = Flyway.configure().dataSource(schemaUrl, user, pass)
-                .locations("classpath:db/migration");
+                .locations("classpath:" + MIGRATION_PATH);
             if (targetVersion != null) {
                 flyway = flyway.target(targetVersion);
             }

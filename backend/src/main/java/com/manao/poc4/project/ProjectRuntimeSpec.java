@@ -1,5 +1,6 @@
 package com.manao.poc4.project;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -24,6 +25,7 @@ public record ProjectRuntimeSpec(String templateId, boolean mysql, boolean redis
     private static final int MAX_PUBLIC_PORTS = 3;
     private static final ObjectMapper JSON = new ObjectMapper();
 
+    @JsonIgnoreProperties(ignoreUnknown = false)
     public record Port(String name, int targetPort, int publicPort) {}
 
     public ProjectRuntimeSpec {
@@ -95,22 +97,22 @@ public record ProjectRuntimeSpec(String templateId, boolean mysql, boolean redis
 
     /** Canonical JSON; port order is preserved because the first entry is the primary port. */
     public String toJson() {
-        try {
-            ObjectNode root = JSON.createObjectNode();
-            root.put("templateId", templateId);
-            root.put("mysql", mysql);
-            root.put("redis", redis);
-            ArrayNode ports = root.putArray("publicPorts");
-            for (Port port : publicPorts) {
-                ObjectNode entry = ports.addObject();
-                entry.put("name", port.name());
-                entry.put("targetPort", port.targetPort());
-                entry.put("publicPort", port.publicPort());
-            }
-            return JSON.writeValueAsString(root);
-        } catch (Exception ex) {
-            throw new IllegalStateException("cannot serialize runtime spec", ex);
+        return canonicalRuntime().toString();
+    }
+
+    private ObjectNode canonicalRuntime() {
+        ObjectNode root = JSON.createObjectNode();
+        root.put("templateId", templateId);
+        root.put("mysql", mysql);
+        root.put("redis", redis);
+        ArrayNode ports = root.putArray("publicPorts");
+        for (Port port : publicPorts) {
+            ObjectNode entry = ports.addObject();
+            entry.put("name", port.name());
+            entry.put("targetPort", port.targetPort());
+            entry.put("publicPort", port.publicPort());
         }
+        return root;
     }
 
     public static ProjectRuntimeSpec parse(String json) {
@@ -137,9 +139,21 @@ public record ProjectRuntimeSpec(String templateId, boolean mysql, boolean redis
 
     /** SHA-256 of the canonical JSON; same key with a different digest is a request mismatch. */
     public String creationDigest() {
+        return digest(toJson());
+    }
+
+    public String creationDigest(String teamId, String teamTaskId) {
+        ObjectNode scope = JSON.createObjectNode();
+        scope.put("teamId", teamId);
+        scope.put("teamTaskId", teamTaskId);
+        scope.set("runtime", canonicalRuntime());
+        return digest(scope.toString());
+    }
+
+    private static String digest(String json) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] hash = digest.digest(toJson().getBytes(StandardCharsets.UTF_8));
+            byte[] hash = digest.digest(json.getBytes(StandardCharsets.UTF_8));
             StringBuilder hex = new StringBuilder(hash.length * 2);
             for (byte value : hash) {
                 hex.append(Character.forDigit((value >> 4) & 0xF, 16));

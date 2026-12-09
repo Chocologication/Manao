@@ -114,6 +114,14 @@ manao:
         email-code-attempts: ${MANAO_AUTH_EMAIL_CODE_ATTEMPTS:5}
         email-code-cooldown: ${MANAO_AUTH_EMAIL_CODE_COOLDOWN:60s}
         email-code-hourly-limit: ${MANAO_AUTH_EMAIL_CODE_HOURLY_LIMIT:5}
+    team:
+      max-teams-per-captain: 5
+      max-members-per-team: 5
+      max-projects-per-team: 5
+      material:
+        max-bytes: 8388608
+        max-files-per-team: 30
+        max-total-bytes-per-team: 67108864
     ai:
       # Stage-one AI integration is DISABLED by default: with enabled=false nothing is
       # wired (no task endpoints, no internal-route controller beans, no worker client).

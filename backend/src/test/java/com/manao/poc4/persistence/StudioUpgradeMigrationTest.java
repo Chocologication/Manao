@@ -11,6 +11,12 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class StudioUpgradeMigrationTest {
+    private static final String V20_PROJECT_ROWS = """
+        SELECT id, owner_id, name, state, workspace_revision, failure_reason, created_at, updated_at,
+               runtime_spec_json, creation_key, creation_digest, endpoint_state
+        FROM project
+        """;
+
     @Test
     void version20UpgradePreservesAccountsProjectsConversationsAttachmentsAndEnvironment() throws Exception {
         try (var database = JdbcStoreTestSupport.createAtVersion("20")) {
@@ -37,14 +43,16 @@ class StudioUpgradeMigrationTest {
                 UUID.randomUUID().toString(), project, owner, "b".repeat(64), "preserved task", now, now,
                 environment.canonicalJson(), environment.sha256());
 
-            var tables = List.of("app_user", "project", "agent_conversation", "agent_conversation_entry", "agent_attachment", "agent_task");
+            var tables = List.of("app_user", "agent_conversation", "agent_conversation_entry", "agent_attachment", "agent_task");
             Map<String, List<Map<String, Object>>> before = new LinkedHashMap<>();
             for (String table : tables) before.put(table, jdbc.queryForList("SELECT * FROM " + table));
+            var projectsBefore = jdbc.queryForList(V20_PROJECT_ROWS);
             var history = jdbc.queryForList("SELECT version,checksum,success FROM flyway_schema_history ORDER BY installed_rank");
 
             database.migrateToLatest();
 
             for (String table : tables) assertThat(jdbc.queryForList("SELECT * FROM " + table)).isEqualTo(before.get(table));
+            assertThat(jdbc.queryForList(V20_PROJECT_ROWS)).isEqualTo(projectsBefore);
             assertThat(jdbc.queryForList("SELECT version,checksum,success FROM flyway_schema_history WHERE CAST(version AS UNSIGNED) <= 20 ORDER BY installed_rank"))
                 .isEqualTo(history);
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE version='21' AND success=1", Integer.class)).isEqualTo(1);

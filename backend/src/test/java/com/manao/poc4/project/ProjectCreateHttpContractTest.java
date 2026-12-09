@@ -59,6 +59,26 @@ class ProjectCreateHttpContractTest {
     }
 
     @Test
+    void duplicatePersonalNameReturnsNameConflictBeforeQuotaIsFull() throws Exception {
+        MockMvc mvc = mvc();
+        mvc.perform(post("/api/v1/projects").principal(owner())
+                .contentType("application/json").content("{\"name\":\"same-name\"}"))
+            .andExpect(status().isCreated());
+        mvc.perform(post("/api/v1/projects").principal(owner())
+                .contentType("application/json").content("{\"name\":\"same-name\"}"))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("PROJECT_NAME_TAKEN"));
+        assertThat(projectCount()).isEqualTo(1);
+    }
+
+    @Test
+    void projectListRejectsAnUnknownScope() throws Exception {
+        mvc().perform(get("/api/v1/projects").param("scope", "other").principal(owner()))
+            .andExpect(status().isUnprocessableEntity())
+            .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
     void reservedPublicPortIsRejectedBeforeAnyRowIsWritten() throws Exception {
         mvc().perform(post("/api/v1/projects").principal(owner())
                 .contentType("application/json")
@@ -316,7 +336,7 @@ class ProjectCreateHttpContractTest {
     @Test
     void aFailedRollbackStaysObservableAndIsHandedToTheRecoveryScan() throws Exception {
         ch.qos.logback.classic.Logger logger = (ch.qos.logback.classic.Logger)
-            org.slf4j.LoggerFactory.getLogger(ProjectController.class);
+            org.slf4j.LoggerFactory.getLogger(ProjectCreationService.class);
         // The level must be set explicitly: an earlier context test can leave root at OFF, which
         // would silently swallow the event (same pattern as WorkspaceOperationDiagnosticsTest).
         ch.qos.logback.classic.Level previousLevel = logger.getLevel();

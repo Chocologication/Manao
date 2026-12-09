@@ -1,19 +1,22 @@
 package com.manao.poc4.project;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.manao.poc4.api.ApiException;
 import com.manao.poc4.config.BackendProperties;
 import com.manao.poc4.kubernetes.PublicEndpointGateway;
+import com.manao.poc4.project.ProjectRuntimeSpec.Port;
+import com.manao.poc4.team.TeamContracts.ProjectTeamContext;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -22,6 +25,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -29,17 +33,12 @@ import org.springframework.web.bind.annotation.RestController;
 @org.springframework.context.annotation.Conditional(com.manao.poc4.config.SecurityConfig.BackendAuthCondition.class)
 @RequestMapping("/api/v1/projects")
 public final class ProjectController {
-    private static final Logger LOG = LoggerFactory.getLogger(ProjectController.class);
-    private static final String ENDPOINT_ASSIGNED = "ASSIGNED";
-    private static final String ENDPOINT_UNKNOWN = "UNKNOWN";
-
     private final ProjectService projects;
     private final ProjectProvisioningService provisioning;
     private final ProjectCleanupService cleanup;
-    private final PublicEndpointGateway endpoints;
     private final ProjectRuntimeStore runtimeStore;
     private final ProjectDependencies dependencies;
-    private final Set<Integer> reservedPublicPorts;
+    private final ProjectCreationService creation;
     private final String publicEntryHost;
 
     public ProjectController(ProjectService projects) { this(projects, null, null, null, null, java.util.Set.of()); }
@@ -50,14 +49,11 @@ public final class ProjectController {
 
     @Autowired
     public ProjectController(ProjectService projects, ProjectProvisioningService provisioning,
-                             ProjectCleanupService cleanup, PublicEndpointGateway endpoints,
+                             ProjectCleanupService cleanup, ProjectCreationService creation,
                              ProjectRuntimeStore runtimeStore, ProjectDependencies dependencies,
                              BackendProperties properties) {
-        this(projects, provisioning, cleanup, endpoints, runtimeStore, dependencies,
-            properties == null
-                ? java.util.Set.of()
-                : java.util.Set.copyOf(properties.runtimeDeps().reservedPublicPorts()),
-            properties == null ? null : properties.runtimeDeps().publicEntryHost());
+        this(projects, provisioning, cleanup, creation, runtimeStore, dependencies,
+            properties.runtimeDeps().publicEntryHost());
     }
 
     public ProjectController(ProjectService projects, ProjectProvisioningService provisioning,
@@ -70,145 +66,68 @@ public final class ProjectController {
                              ProjectCleanupService cleanup, PublicEndpointGateway endpoints,
                              ProjectRuntimeStore runtimeStore, ProjectDependencies dependencies,
                              Set<Integer> reservedPublicPorts, String publicEntryHost) {
+        this(projects, provisioning, cleanup,
+            new ProjectCreationService(projects, provisioning, endpoints, runtimeStore, reservedPublicPorts),
+            runtimeStore, dependencies, publicEntryHost);
+    }
+
+    private ProjectController(ProjectService projects, ProjectProvisioningService provisioning,
+                              ProjectCleanupService cleanup, ProjectCreationService creation,
+                              ProjectRuntimeStore runtimeStore, ProjectDependencies dependencies,
+                              String publicEntryHost) {
         this.projects = projects;
         this.provisioning = provisioning;
         this.cleanup = cleanup;
-        this.endpoints = endpoints;
         this.runtimeStore = runtimeStore;
         this.dependencies = dependencies;
-        this.reservedPublicPorts = Set.copyOf(reservedPublicPorts);
+        this.creation = creation;
         this.publicEntryHost = publicEntryHost == null || publicEntryHost.isBlank()
             ? null : publicEntryHost.trim();
     }
 
     @GetMapping
-    public ProjectListResponse list(Authentication authentication) {
-        return new ProjectListResponse(projects.list(authentication.getName()).stream().map(this::view).toList(), ProjectLimits.MAX_PROJECTS_PER_OWNER);
+    public ProjectListResponse list(Authentication authentication, @RequestParam(required = false) String scope,
+                                    HttpServletResponse response) {
+        ProjectService.Scope selection = switch (scope == null ? "personal" : scope) {
+            case "personal" -> ProjectService.Scope.PERSONAL;
+            case "team" -> ProjectService.Scope.TEAM;
+            case "all" -> ProjectService.Scope.ALL;
+            default -> throw new ApiException("VALIDATION_ERROR", 422, "Request validation failed");
+        };
+        String ownerId = authentication.getName();
+        List<ProjectService.Project> listed = projects.list(ownerId, selection);
+        int personalCount = selection == ProjectService.Scope.TEAM ? projects.personalCount(ownerId)
+            : (int) listed.stream().filter(project -> project.teamContext() == null).count();
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+        return new ProjectListResponse(listed.stream().map(this::view).toList(),
+            ProjectLimits.MAX_PROJECTS_PER_OWNER, personalCount);
     }
 
-    /**
-     * Fixed creation order: validate the exact ports against the reserved set -> resolve the
-     * keyed replay (the attempt's own Service must never be misread as a new conflict) ->
-     * best-effort cluster-wide NodePort occupancy preflight -> atomically persist
-     * key/digest/CREATING -> apply the port group -> only a confirmed application continues
-     * into workspace provisioning. The preflight is a courtesy rejection before any side
-     * effect; the Kubernetes Service create stays the authoritative final judge of a race,
-     * and an unreadable cluster fails closed with PUBLIC_PORT_PREFLIGHT_UNAVAILABLE (503)
-     * before the insert without claiming the port occupied or free. An occupied verdict is
-     * only final after a second owner-scoped key/digest resolution: a same-key request that
-     * committed between the replay check and the list read is returned as the replay (same
-     * digest) or a CREATE_REQUEST_MISMATCH (different digest), never misreported as a port
-     * conflict. A deterministic conflict with no Service left behind cancels the temporary
-     * row (quota is free again); an unknown outcome keeps the record
-     * queryable. A retry with the same key and digest reuses the stable application; it never
-     * creates a second project.
-     */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ProjectView create(Authentication authentication, @Valid @RequestBody CreateProjectRequest request) {
+    public ProjectView create(Authentication authentication, @Valid @RequestBody CreateProjectRequest request,
+                              HttpServletResponse response) {
         String ownerId = authentication.getName();
-        ProjectRuntimeSpec runtime = request.runtime();
-        runtime.validate(reservedPublicPorts);
         String creationKey = request.creationKey();
         if (request.configured() && creationKey == null) {
-            // A configured form without a creation key would silently drop the config; refuse it.
             throw new ApiException("VALIDATION_ERROR", 422, "Request validation failed");
         }
-        // Keyed replay first: a re-entered attempt (lost response) keeps its original project
-        // identity and skips the preflight entirely, because its own Service already holds
-        // the same ports. The digest check still happens inside the keyed creation.
-        boolean replay = creationKey != null
-            && projects.findCreation(ownerId, creationKey).isPresent();
-        if (!replay && endpoints != null && !runtime.publicPorts().isEmpty()) {
-            PublicEndpointGateway.PreflightResult preflight =
-                endpoints.checkNodePortsAvailable(runtime.publicPorts());
-            if (preflight == PublicEndpointGateway.PreflightResult.IN_USE) {
-                // A concurrent same-key request may have committed between the replay check
-                // and this cluster list read: the port its Service "occupies" is the replay's
-                // own port. Re-resolve the owner-scoped identity before rejecting — the same
-                // digest falls through to the keyed creation and returns the concurrent
-                // project, a different digest is a CREATE_REQUEST_MISMATCH; only a still-
-                // absent key is a genuine port conflict.
-                if (creationKey == null
-                    || projects.findCreation(ownerId, creationKey).isEmpty()) {
-                    throw new ApiException("PUBLIC_PORT_IN_USE", 409,
-                        "Public port is already in use. Choose another port.");
-                }
-            }
-            if (preflight == PublicEndpointGateway.PreflightResult.UNKNOWN) {
-                // Uncertain, not occupied and not free: fail closed before the insert so no
-                // row, no Service and no quota are ever consumed by an unreadable preflight.
-                throw new ApiException("PUBLIC_PORT_PREFLIGHT_UNAVAILABLE", 503,
-                    "Public port availability cannot be verified right now. Try again later.");
-            }
-        }
-        java.util.Optional<ProjectService.Project> created =
-            projects.create(ownerId, request.name(), creationKey, runtime);
-        if (created.isEmpty() && creationKey != null) {
-            // Either the quota or a concurrent duplicate: re-entry resolves the replay (with
-            // the digest check) instead of misreporting a lost response as a limit.
-            created = projects.create(ownerId, request.name(), creationKey, runtime);
-        }
-        ProjectService.Project project = created.orElse(null);
-        if (project == null) {
-            throw new ApiException("PROJECT_LIMIT_REACHED", 409, "Project limit reached");
-        }
-        if (endpoints != null && !runtime.publicPorts().isEmpty()) {
-            PublicEndpointGateway.ApplyResult result;
-            try {
-                result = endpoints.ensure(project.id(), runtime.publicPorts());
-            } catch (RuntimeException ex) {
-                // Transport-level unknown: keep the CREATING identity queryable, never blind-retry.
-                markEndpointState(project.id(), ENDPOINT_UNKNOWN);
-                return view(project);
-            }
-            if (result == PublicEndpointGateway.ApplyResult.CONFLICT) {
-                cancelCreation(ownerId, project.id(), creationKey);
-                throw new ApiException("PUBLIC_PORT_IN_USE", 409,
-                    "Public port is already in use. Choose another port.");
-            }
-            if (result == PublicEndpointGateway.ApplyResult.UNKNOWN) {
-                markEndpointState(project.id(), ENDPOINT_UNKNOWN);
-                return view(project);
-            }
-            markEndpointState(project.id(), ENDPOINT_ASSIGNED);
-        }
-        if (provisioning != null) {
-            provisioning.provisionAsync(project.id());
-        }
+        ProjectRuntimeSpec runtime = request.runtime();
+        ProjectService.Project project = creation.create(ownerId, creationKey, runtime,
+            () -> projects.findReplay(ownerId, creationKey, runtime.creationDigest()),
+            () -> projects.createPersonal(ownerId, request.name(), creationKey, runtime)
+                .orElseThrow(() -> new ApiException("PROJECT_LIMIT_REACHED", 409, "Project limit reached")));
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
         return view(project);
     }
 
-    /** Owner-scoped creation lookup: same key always returns the same project identity. */
     @GetMapping("/creation/{creationKey}")
-    public ProjectView findCreation(Authentication authentication, @PathVariable String creationKey) {
+    public ProjectView findCreation(Authentication authentication, @PathVariable String creationKey,
+                                    HttpServletResponse response) {
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
         return projects.findCreation(authentication.getName(), creationKey)
             .map(this::view)
             .orElseThrow(() -> new ApiException("ENTRY_NOT_FOUND", 404, "Project not found"));
-    }
-
-    private void markEndpointState(String projectId, String state) {
-        if (runtimeStore != null) {
-            runtimeStore.setEndpointState(projectId, state);
-        }
-    }
-
-    /**
-     * A deterministic conflict with no Service left behind cancels this attempt's temporary
-     * row so the project quota is not consumed by a rejected form submission. The endpoint
-     * state is marked unknown before the rollback: if the rollback fails, the surviving row is
-     * visible to the startup recovery scan and the failure is logged with the attempt's
-     * identity instead of silently holding quota with no explanation.
-     */
-    private void cancelCreation(String ownerId, String projectId, String creationKey) {
-        markEndpointState(projectId, ENDPOINT_UNKNOWN);
-        try {
-            projects.deleteProjectRow(ownerId, projectId);
-        } catch (RuntimeException ex) {
-            LOG.warn("creation rollback failed after a port conflict; the CREATING row stays and "
-                    + "the startup recovery scan owns it: projectId={} creationKey={}",
-                projectId, creationKey, ex);
-        }
     }
 
     @DeleteMapping("/{projectId}")
@@ -221,7 +140,9 @@ public final class ProjectController {
     }
 
     @GetMapping("/{projectId}")
-    public ProjectView get(Authentication authentication, @PathVariable String projectId) {
+    public ProjectView get(Authentication authentication, @PathVariable String projectId,
+                           HttpServletResponse response) {
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
         String ownerId = authentication.getName();
         ProjectService.Project project = projects.get(ownerId, projectId)
             .orElseThrow(() -> new ApiException("ENTRY_NOT_FOUND", 404, "Project not found"));
@@ -238,7 +159,7 @@ public final class ProjectController {
      * configuration, the endpoint application state, live dependency readiness and the public
      * access endpoints. No resource names, credentials or environment values ever appear here.
      */
-    private ProjectView view(ProjectService.Project project) {
+    public ProjectView view(ProjectService.Project project) {
         String reason = "WORKSPACE_RECONCILIATION_REQUIRED".equals(project.failureReason())
             ? project.failureReason() : null;
         if (ProjectProvisioningService.WORKSPACE_STORAGE_MISSING.equals(project.failureReason())) {
@@ -263,7 +184,7 @@ public final class ProjectController {
                     .toList()),
             endpointState,
             status == null ? null : new ProjectView.DependencyView(status.mysql(), status.redis()),
-            List.copyOf(endpointViews));
+            List.copyOf(endpointViews), project.teamContext());
     }
 
     /** The public entry host is deployment configuration; without it only the ports are known. */
@@ -275,7 +196,8 @@ public final class ProjectController {
 
     public record ProjectView(String id, String name, String state, String createdAt, String failureReason,
                               RuntimeView runtime, String endpointState,
-                              DependencyView dependencies, List<EndpointView> endpoints) {
+                              DependencyView dependencies, List<EndpointView> endpoints,
+                              @JsonInclude(JsonInclude.Include.NON_NULL) ProjectTeamContext teamContext) {
         /** The exact requested runtime configuration; the first port decides the primary port. */
         public record RuntimeView(String templateId, boolean mysql, boolean redis,
                                   List<PortView> publicPorts) {}
@@ -285,12 +207,12 @@ public final class ProjectController {
         /** One public access point; the URL needs a deployment-configured public entry host. */
         public record EndpointView(String name, int targetPort, int publicPort, String url) {}
     }
-    public record ProjectListResponse(List<ProjectView> items, int limit) {}
+    public record ProjectListResponse(List<ProjectView> items, int limit, int personalCount) {}
 
     @JsonIgnoreProperties(ignoreUnknown = false)
     public record CreateProjectRequest(@NotBlank @Size(max = 160) String name,
-                                       String creationKey, String templateId, Boolean mysql,
-                                       Boolean redis, List<ProjectRuntimeSpec.Port> publicPorts) {
+                                       @Size(max = 36) String creationKey, String templateId, Boolean mysql,
+                                       Boolean redis, List<@NotNull Port> publicPorts) {
         /** True when the request carries any template configuration beyond the legacy name. */
         public boolean configured() {
             return templateId != null || mysql != null || redis != null

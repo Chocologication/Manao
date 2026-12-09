@@ -3,6 +3,7 @@ package com.manao.poc4.project;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -65,6 +66,48 @@ class ProjectLimitTest {
         assertThat(service.list(alice)).hasSize(8);
         assertThat(service.create(bob, "bob-first")).isPresent();
         assertThat(service.get(bob, service.list(alice).get(0).id())).isEmpty();
+    }
+
+    @Test
+    void listScopePreservesThePersonalCountAndReturnsOnlyTheOwnersProjects() throws Exception {
+        var jdbc = database.jdbc();
+        var now = Timestamp.from(Instant.now());
+        jdbc.update("""
+            INSERT INTO team(id, name, captain_id, state, created_at, updated_at)
+            VALUES ('team', 'Robotics', ?, 'ACTIVE', ?, ?)
+            """, alice, now, now);
+        jdbc.update("""
+            INSERT INTO team_task(id, team_id, title, description, template_id, created_by, created_at, updated_at)
+            VALUES ('task', 'team', 'Build', 'Requirements', 'java-console', ?, ?, ?)
+            """, alice, now, now);
+        for (String ownerId : new String[]{alice, bob}) {
+            jdbc.update("""
+                INSERT INTO project(id, owner_id, name, state, workspace_revision,
+                    team_id, team_task_id, created_at, updated_at)
+                VALUES (?, ?, 'demo', 'CREATING', 0, 'team', 'task', ?, ?)
+                """, ownerId + "-project", ownerId, now, now);
+        }
+        assertThat(service.create(alice, "demo")).isPresent();
+        var mvc = MockMvcBuilders.standaloneSetup(new ProjectController(service))
+            .setControllerAdvice(new GlobalExceptionHandler()).build();
+        var owner = new UsernamePasswordAuthenticationToken(alice, "unused");
+        mvc.perform(get("/api/v1/projects").principal(owner))
+            .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(jsonPath("$.items.length()").value(1))
+            .andExpect(jsonPath("$.items[0].teamContext").doesNotExist())
+            .andExpect(jsonPath("$.personalCount").value(1));
+        mvc.perform(get("/api/v1/projects").principal(owner).param("scope", "team"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1))
+            .andExpect(jsonPath("$.items[0].id").value(alice + "-project"))
+            .andExpect(jsonPath("$.items[0].teamContext.teamName").value("Robotics"))
+            .andExpect(jsonPath("$.items[0].teamContext.teamTaskTitle").value("Build"))
+            .andExpect(jsonPath("$.personalCount").value(1));
+        mvc.perform(get("/api/v1/projects").principal(owner).param("scope", "all"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(2))
+            .andExpect(jsonPath("$.personalCount").value(1))
+            .andExpect(jsonPath("$.limit").value(8));
+        mvc.perform(get("/api/v1/projects/{id}", bob + "-project").principal(owner))
+            .andExpect(status().isNotFound());
     }
 
     @Test

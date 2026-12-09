@@ -39,7 +39,15 @@ public record ApiError(String code, String message, String traceId) {
         "AI_ATTACHMENT_TOO_LARGE", "AI_ATTACHMENT_EXPIRED", "AI_ATTACHMENT_UNAVAILABLE",
         "AI_ATTACHMENT_NOT_FOUND", "AI_ATTACHMENT_CONFLICT", "AI_IMAGE_INPUT_DISABLED",
         "CAPTCHA_INVALID", "EMAIL_CODE_INVALID", "AUTH_RATE_LIMITED", "USERNAME_TAKEN", "EMAIL_TAKEN",
-        "REGISTRATION_CLOSED", "MAIL_NOT_CONFIGURED", "MAIL_SEND_FAILED", "CURRENT_PASSWORD_INVALID");
+        "REGISTRATION_CLOSED", "MAIL_NOT_CONFIGURED", "MAIL_SEND_FAILED", "CURRENT_PASSWORD_INVALID",
+        "TEAM_NOT_FOUND", "TEAM_DISBANDING", "TEAM_LIMIT_REACHED", "TEAM_MEMBER_LIMIT_REACHED",
+        "TEAM_INVITEE_NOT_FOUND", "TEAM_ALREADY_MEMBER", "TEAM_MEMBER_REMOVING",
+        "TEAM_INVITATION_ALREADY_PENDING", "TEAM_INVITATION_NOT_FOUND", "TEAM_INVITATION_NOT_PENDING",
+        "TEAM_CAPTAIN_CANNOT_LEAVE", "TEAM_TASK_NOT_FOUND", "TEAM_TEMPLATE_LOCKED",
+        "TEAM_TASK_PROJECT_ALREADY_EXISTS", "TEAM_PROJECT_LIMIT_REACHED", "PROJECT_NAME_TAKEN",
+        "TEAM_MATERIAL_NOT_FOUND", "TEAM_MATERIAL_UNSUPPORTED", "TEAM_MATERIAL_TOO_LARGE",
+        "TEAM_MATERIAL_QUOTA_EXCEEDED", "TEAM_MATERIAL_PARSE_FAILED", "TEAM_MATERIAL_PARSER_BUSY",
+        "TEAM_MATERIAL_PREVIEW_UNSUPPORTED");
 
     public ApiError {
         if (!CODES.contains(code)) code = "INTERNAL_ERROR";
@@ -144,6 +152,29 @@ public record ApiError(String code, String message, String traceId) {
             case "MAIL_NOT_CONFIGURED" -> "Email delivery is not configured";
             case "MAIL_SEND_FAILED" -> "Verification email could not be sent";
             case "CURRENT_PASSWORD_INVALID" -> "Current password is invalid";
+            case "TEAM_NOT_FOUND" -> "Team not found";
+            case "TEAM_DISBANDING" -> "Team is being disbanded";
+            case "TEAM_LIMIT_REACHED" -> "Team limit reached";
+            case "TEAM_MEMBER_LIMIT_REACHED" -> "Team member limit reached";
+            case "TEAM_INVITEE_NOT_FOUND" -> "Target user was not found";
+            case "TEAM_ALREADY_MEMBER" -> "User is already a member of this team";
+            case "TEAM_MEMBER_REMOVING" -> "Member removal cleanup is still in progress";
+            case "TEAM_INVITATION_ALREADY_PENDING" -> "An invitation is already pending for this user";
+            case "TEAM_INVITATION_NOT_FOUND" -> "Team invitation not found";
+            case "TEAM_INVITATION_NOT_PENDING" -> "Team invitation is no longer pending";
+            case "TEAM_CAPTAIN_CANNOT_LEAVE" -> "Team captain cannot leave without disbanding";
+            case "TEAM_TASK_NOT_FOUND" -> "Team task not found";
+            case "TEAM_TEMPLATE_LOCKED" -> "Project template must match the team task template";
+            case "TEAM_TASK_PROJECT_ALREADY_EXISTS" -> "You already have a project for this team task";
+            case "TEAM_PROJECT_LIMIT_REACHED" -> "Team project limit reached";
+            case "PROJECT_NAME_TAKEN" -> "Project name is already used in this scope";
+            case "TEAM_MATERIAL_NOT_FOUND" -> "Team material not found";
+            case "TEAM_MATERIAL_UNSUPPORTED" -> "Only JPG, PDF, DOCX and XLSX files are supported";
+            case "TEAM_MATERIAL_TOO_LARGE" -> "Team material exceeds the 8 MiB file size limit";
+            case "TEAM_MATERIAL_QUOTA_EXCEEDED" -> "Team material storage quota exceeded";
+            case "TEAM_MATERIAL_PARSE_FAILED" -> "Team material could not be parsed";
+            case "TEAM_MATERIAL_PARSER_BUSY" -> "Material parser is busy; try again shortly";
+            case "TEAM_MATERIAL_PREVIEW_UNSUPPORTED" -> "Structured preview is only available for DOCX and XLSX materials";
             default -> "Request failed";
         };
     }
