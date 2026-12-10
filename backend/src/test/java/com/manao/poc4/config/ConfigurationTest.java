@@ -69,8 +69,8 @@ class ConfigurationTest {
                 assertThat(properties.javaVersion()).isEqualTo("17");
                 assertThat(properties.mavenVersion()).isEqualTo("3.9.11");
                 assertThat(properties.timeout()).hasSeconds(1800);
-                assertThat(properties.resources().cpuCores()).isEqualTo(8);
-                assertThat(properties.resources().memory()).isEqualTo("16Gi");
+                assertThat(properties.resources().cpuCores()).isEqualTo(2);
+                assertThat(properties.resources().memory()).isEqualTo("4Gi");
                 assertThat(properties.resources().ephemeralStorage()).isEqualTo("10Gi");
                 assertThat(properties.workspace().pvcSize()).isEqualTo("10Gi");
                 assertThat(properties.workspace().accessMode()).isEqualTo("ReadWriteMany");
@@ -101,8 +101,8 @@ class ConfigurationTest {
                 assertThat(properties.javaVersion()).isEqualTo("17");
                 assertThat(properties.mavenVersion()).isEqualTo("3.9.11");
                 assertThat(properties.timeout()).hasSeconds(1800);
-                assertThat(properties.resources().cpuCores()).isEqualTo(8);
-                assertThat(properties.resources().memory()).isEqualTo("16Gi");
+                assertThat(properties.resources().cpuCores()).isEqualTo(2);
+                assertThat(properties.resources().memory()).isEqualTo("4Gi");
                 assertThat(properties.resources().ephemeralStorage()).isEqualTo("10Gi");
                 assertThat(properties.workspace().pvcSize()).isEqualTo("10Gi");
                 assertThat(properties.workspace().accessMode()).isEqualTo("ReadWriteMany");

@@ -12,7 +12,7 @@ public final class BackendProperties {
     private static final String FIXED_JAVA_VERSION = "17";
     private static final String FIXED_MAVEN_VERSION = "3.9.11";
     private static final Duration FIXED_TIMEOUT = Duration.ofSeconds(1800);
-    private static final ResourceLimits FIXED_RESOURCES = new ResourceLimits(8, "16Gi", "10Gi");
+    private static final ResourceLimits FIXED_RESOURCES = new ResourceLimits(2, "4Gi", "10Gi");
     private static final Workspace FIXED_WORKSPACE = new Workspace(
         "rwx-pvc", "manao-workspace-rwx", "10Gi", "ReadWriteMany", 18100, 18199, 8080,
         "manao-workspace-rwx", "manao/workspace-agent:dev", "busybox:1.36");

@@ -47,8 +47,8 @@ manao:
         service-account-token-file: ""
         service-account-ca-certificate-file: ""
       resources:
-        cpu-cores: 8
-        memory: 16Gi
+        cpu-cores: 2
+        memory: 4Gi
         ephemeral-storage: 10Gi
       workspace:
         bridge-mode: rwx-pvc
