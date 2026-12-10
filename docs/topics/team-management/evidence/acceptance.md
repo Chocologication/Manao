@@ -1,6 +1,6 @@
-# 团队功能 Phase 1 验收记录
+# 团队功能验收记录
 
-Issue #16 分支为 `Chocologication/issue-16`，本地验收日期为 2026-12-09，真实集群发布与全栈验收完成于 2026-12-09 至 2026-12-10。交付覆盖 Phase 1 Task 1–8，采用已确认的 D-1 至 D-7 决策基线。D-1 的建团数、单团成员数和单团项目数默认上限均为 5，每人每任务限 1 个团队项目。可选 Phase 2 Task 9–10 未启动。当前结论为**本地实现、局部自动化验证、云端 V23 迁移、真实集群发布与双账号全栈浏览器 E2E 均为 `PASS`**；真实 LLM 团队上下文联调、`<50ms` 延迟/压测、用户人工验收与可选 Phase 2 仍为 `NOT_RUN`。决策和任务拆分见[团队功能设计](../specs/2026-12-09-team-management-design.md)和[实施计划](../plans/2026-12-09-team-management.md)。
+Issue #16 分支为 `Chocologication/issue-16`，本地验收起始于 2026-12-09，Phase 1 真实集群发布与全栈验收完成于 2026-12-09 至 2026-12-10，Phase 2 本地实现与局部自动化验证完成于 2026-12-10。交付覆盖 Phase 1（Task 1–8，D-1 至 D-7 决策基线；D-1 建团数、单团成员数与单团项目数默认上限均为 5，每人每任务限 1 个团队项目）以及 Phase 2（Task 9–10 / Req #5，四格式站内预览与 AI Studio 团队资料导入、`read_attachment`、`V24` 与 `pi-worker` v2 契约）。当前结论：Phase 1 的**本地实现、局部自动化验证、云端 V23 迁移、真实集群发布与双账号全栈浏览器 E2E 均为 `PASS`**；Phase 2（M4/M5）的**本地实现、局部自动化验证、生产构建与 Mock 双会话浏览器闭环均为 `PASS`**；**Phase 2 真实集群部署（`backend` + `frontend` + `pi-worker` 镜像发布与 `manao_poc4_6b` 线上 `V24` 迁移）、Phase 2 真实集群双账号验收（在线预览 + Studio 导入 + 真实 LLM `read_attachment` 调用）、`<50ms` 延迟/并发压测与用户人工验收仍为 `NOT_RUN`**。决策和任务拆分见[团队功能设计](../specs/2026-12-09-team-management-design.md)和[实施计划](../plans/2026-12-09-team-management.md)。
 
 ## 源码与已执行验证
 
@@ -16,8 +16,13 @@ Issue #16 分支为 `Chocologication/issue-16`，本地验收日期为 2026-12-0
 | 云端首轮构建、V23 迁移与发布 | `3267e0f` | GH Actions `48319983383`、`kubectl -n manao-stage6b set image` | `backend`/`frontend` 不可变 digest 上线；`manao_poc4_6b` 先全量备份并在 disposable schema 预演 `V23` 零错误后正式升级 `23/23`；`deploy/backend` 39 项环境变量字节一致保留，`PASS` |
 | Run/Build Job 资源上限收紧与发布 | `3c55407` | GH Actions `48477748075`、`kubectl -n manao-stage6b set image deploy/backend` | Run/Build Job 固定上限由 `8C/16Gi` 收紧至 `2C/4Gi/10Gi`；`backend` 不可变 digest 滚动上线，39 项环境变量校验一致，`PASS` |
 | 真实集群全栈双账号验收（Round 2） | `3c55407` | 真实 Chromium 双隔离上下文（无 MSW）+ 真实 HTTP/WS + `kubectl` + `manao_poc4_6b` 只读核查 | 不缩容 `manao-pi-worker`、不 `cordon` 节点；建团、邀请、锁定模板、双团队项目、四格式资料与伪造拒收、真实 `RUNNING` Run（`2C/4Gi` 上限与公网 NodePort `200`）、队长只读监控实时日志、6/6 越权 `404`、`run_share` 发布与解散撤权、WS `4403` 断流及 K8s/MySQL 零残留全部 `PASS` |
+| Phase 2 M4 资料四格式站内预览（Task 9） | `13e3783` | 下方 M4 Maven 命令（4 组资料/预览套件） | 14 项（`DocumentParserSupportTest` 3、`TeamMaterialServiceTest` 4、`TeamMaterialHttpContractTest` 3、`TeamMaterialPreviewTest` 4），0 失败、0 错误、0 跳过，`PASS` |
+| Phase 2 M5 Studio 导入、read_attachment 与 V24（Task 10） | `531d4ba` | 下方 M5 Maven 命令（12 组套件，含 `AccountSchemaTest`） | 141 项（0 失败、0 错误、0 跳过），覆盖 `V24` 升级、`.xlsx` 解析与 `429 AI_BUSY` 映射、`from-team-material` 严苛 JSON HTTP 契约、CHAT/TASK `read_attachment` 分页与 v1/v2 兼容，`PASS` |
+| Phase 2 M5 pi-worker v2 契约与构建（Task 10） | `531d4ba` | `pnpm --dir pi-worker test`、`pnpm --dir pi-worker build` | 306 通过、1 跳过（既有环境跳过项），TypeScript 构建成功，v2 黄金夹具 SHA-256 跨端一致，`PASS` |
+| Phase 2 前端回归、边界与生产构建（Task 9–10） | `531d4ba` | `pnpm --dir frontend test`、`pnpm --dir frontend test:boundary`、`pnpm --dir frontend build` | 前端单测 2,027 项通过；`test:boundary` 36/36 通过（`Browser boundary check passed.`）；`tsc -b` 与 Vite 生产构建通过，`PASS` |
+| Phase 2 本地 Mock 浏览器闭环（Task 9–10） | `531d4ba` | `pnpm --dir frontend exec playwright test -c playwright.team-management.config.ts` | Chromium 独立双会话，Stateful Mock API 与 Mock WebSocket（含四格式站内预览、全团与任务资料导入 Studio、个人项目零泄漏、队长监控与解散），1/1 通过，`PASS` 仅适用于该 Mock 闭环 |
 
-M1 和 M2 均使用隔离的本机 MySQL 8.0.43，集成测试使用 UUID disposable schema，运行库 `manao_poc4` 和 `manao_poc4_6b` 均未触碰。M2 的 333 项取自上述四组定向命令各自的最终 Maven 输出。留存的 Surefire XML 报告目录汇总为 356 项、0 失败、0 错误、0 跳过，包含四组定向运行和此前留存报告，有重叠，两数不相加。
+M1、M2 与 Phase 2（M4/M5）后端集成测试均使用隔离的本机 MySQL 8.0.43 与 UUID disposable schema，运行库 `manao_poc4` 和 `manao_poc4_6b` 均未触碰。M2 的 333 项取自上述四组定向命令各自的最终 Maven 输出。留存的 Surefire XML 报告目录包含各阶段定向运行结果，有重叠，不跨组重复相加。
 
 以下为已执行命令的测试选择器。使用 Maven 3.9.11 的 `mvn.cmd` 和批处理模式，日志输出选项 `-l` 的本机路径省略。
 
@@ -38,7 +43,25 @@ mvn.cmd -B -f backend/pom.xml -Dtest=TeamDisbandmentSagaTest,RuntimeMaintenanceL
 mvn.cmd -B -f backend/pom.xml -Dtest=TeamHttpContractTest,AgentConversationCompactionTest,AgentLiveOutputTest,TerminalWebSocketTest,JdbcRunStoreTest,RunControllerTest,ProjectCreateHttpContractTest,CreationEndpointRecoveryServiceTest test
 ```
 
-## 真实集群发布与全栈验收证据（`manao-stage6b`）
+### Phase 2（M4 / M5）命令
+
+```powershell
+# M4（Task 9）后端 4 套件（14/14 PASS）
+mvn.cmd -B -f backend/pom.xml -Dtest=DocumentParserSupportTest,TeamMaterialServiceTest,TeamMaterialHttpContractTest,TeamMaterialPreviewTest test
+
+# M5（Task 10）后端 12 套件（141/141 PASS，含 AccountSchemaTest 与 V24 升级迁移）
+mvn.cmd -B -f backend/pom.xml -Dtest=AgentProjectEnvironmentTest,AgentProjectToolsTest,StudioCoreTest,StudioReadToolsTest,StudioSseHttpTest,StudioTeamMaterialAttachmentTest,AccountSchemaTest,FlywaySchemaTest,RunShareUpgradeMigrationTest,StudioUpgradeMigrationTest,TeamUpgradeMigrationTest,ProjectDeletionStateMigrationTest test
+
+# pi-worker 与 frontend 验证
+pnpm --dir pi-worker test
+pnpm --dir pi-worker build
+pnpm --dir frontend test
+pnpm --dir frontend test:boundary
+pnpm --dir frontend build
+pnpm --dir frontend exec playwright test -c playwright.team-management.config.ts
+```
+
+## Phase 1 真实集群发布与全栈验收证据（`manao-stage6b`）
 
 ### 1. 部署镜像、环境变量保留与 V23 运行库迁移
 
@@ -81,8 +104,10 @@ mvn.cmd -B -f backend/pom.xml -Dtest=TeamHttpContractTest,AgentConversationCompa
 | 前端构建与浏览器边界 | 本地 TypeScript、Vite 及浏览器边界检查；GH Actions 生产镜像构建与线上运行 | `PASS` |
 | 真实集群部署与云端 V23 运行库迁移 | GH Actions 不可变镜像滚动发布（保留 39 项环境变量）、`manao_poc4_6b` `V23` 正式迁移及 Run Job `2C/4Gi/10Gi` 上限实测生效 | `PASS` |
 | 真实 Kubernetes NodePort、PVC 和存储类清理实测 | `manao-stage6b` 独立 `kubectl` 核验解散后 Pod/Job/Service（含 `30141`/`30142`）/PVC/PV 全部 `0` 残留，且 `data-mysql-0` 与个人项目不受影响 | `PASS` |
-| 真实后端与前端全栈双账号浏览器 E2E | `http://1.12.245.235:30080` 双隔离 Chromium 会话（无 MSW）串联真实 HTTP/WS/K8s/MySQL 全流程闭合 | `PASS` |
-| 真实 LLM 调用与团队上下文 AI 联调 | 本地 Studio 相关证据来自回归测试，未执行真实云端模型联调 | `NOT_RUN` |
+| 真实后端与前端全栈双账号浏览器 E2E（Phase 1） | `http://1.12.245.235:30080` 双隔离 Chromium 会话（无 MSW）串联真实 HTTP/WS/K8s/MySQL 全流程闭合 | `PASS` |
+| Phase 2：资料四格式站内预览（Task 9 / Req #5，本地实现与自动化验证） | 提交 `13e3783`；Maven 4 套件 14/14、前端单测、生产构建、`test:boundary` 36/36 与 Mock 双会话 E2E 覆盖 JPG/PDF/DOCX/XLSX 预览及工作台抽屉，0 新增依赖 | `PASS` |
+| Phase 2：Studio 团队资料导入、`read_attachment` 与 `pi-worker` v2（Task 10 / Req #5，本地实现与自动化验证） | 提交 `531d4ba`；Maven 12 套件 141/141（含 `AccountSchemaTest`、`V24`、HTTP 严苛 JSON 契约与 CHAT/TASK `read_attachment`）、`pi-worker` 306 通过/1 跳过 + 构建、前端 2,027 项 + `test:boundary` 36/36 + 构建 + Mock 双会话 E2E 1/1，0 新增依赖 | `PASS` |
+| Phase 2 真实集群部署（`backend` + `frontend` + `pi-worker` 镜像与 `manao_poc4_6b` 线上 `V24` 迁移） | 尚未构建/发布 Phase 2 镜像，尚未在 `manao_poc4_6b` 执行线上 `V24` 迁移 | `NOT_RUN` |
+| Phase 2 真实集群双账号验收（在线预览 + Studio 导入 + 真实 LLM `read_attachment` 调用） | 本地自动化与 Mock E2E 不替代真实云端联调；尚未执行真实集群双账号预览、Studio 导入与真实 LLM `read_attachment` 验收 | `NOT_RUN` |
 | `<50ms` 延迟与并发压测 | 定向回归含并发场景，延迟目标和压力负载尚无实测 | `NOT_RUN` |
 | 用户人工验收 | 尚无用户人工验收记录 | `NOT_RUN` |
-| 可选 Phase 2（Task 9–10 / Req #5） | 资料在线预览与导入 AI Studio 未启动 | `NOT_RUN` |
