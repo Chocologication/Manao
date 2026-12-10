@@ -15,7 +15,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class StudioReadToolsTest {
     private final WorkspaceService workspace = mock(WorkspaceService.class);
-    private final StudioReadTools reads = new StudioReadTools(workspace, mock(RunStore.class), mock(RunLogService.class));
+    private final StudioAttachments attachments = mock(StudioAttachments.class);
+    private final StudioReadTools reads = new StudioReadTools(workspace, mock(RunStore.class), mock(RunLogService.class), attachments);
 
     private WorkspaceAgent.TreeEntry entry(String path, String kind) {
         return new WorkspaceAgent.TreeEntry(path, path, kind, false, null, null);
@@ -77,6 +78,40 @@ class StudioReadToolsTest {
             assertThatThrownBy(() -> reads.invoke("owner", "project", tool, StudioStore.JSON.createObjectNode()))
                 .isInstanceOfSatisfying(ApiException.class, error -> assertThat(error.code()).isEqualTo("AI_READ_ONLY"));
         }
+        assertThatThrownBy(() -> reads.invoke("owner", "project", "write_file", StudioStore.JSON.createObjectNode()))
+            .hasMessageContaining("read_attachment");
         verifyNoInteractions(workspace);
+    }
+
+    @Test void readsAttachmentPagesAndPropagatesNotFoundForMissingOrForeignIds() {
+        var page = StudioStore.JSON.createObjectNode().put("attachmentId", "attachment-a")
+            .put("offset", 8000).put("limit", 8000).put("content", "second page").put("hasMore", false);
+        when(attachments.readExtractedText("owner", "project", "attachment-a", 8000, 8000)).thenReturn(page);
+
+        var result = reads.invoke("owner", "project", "read_attachment", StudioStore.JSON.createObjectNode()
+            .put("attachmentId", "attachment-a").put("offset", 8000).put("limit", 8000));
+
+        assertThat(result).isEqualTo(page);
+        verify(attachments).readExtractedText("owner", "project", "attachment-a", 8000, 8000);
+        for (String id : List.of("missing", "foreign")) {
+            when(attachments.readExtractedText("owner", "project", id, 0, 8000))
+                .thenThrow(new ApiException("ENTRY_NOT_FOUND", 404, "Attachment not found"));
+            assertThatThrownBy(() -> reads.invoke("owner", "project", "read_attachment",
+                StudioStore.JSON.createObjectNode().put("attachmentId", id)))
+                .isInstanceOfSatisfying(ApiException.class, error -> {
+                    assertThat(error.code()).isEqualTo("ENTRY_NOT_FOUND");
+                    assertThat(error.status()).isEqualTo(404);
+                });
+        }
+    }
+
+    @Test void rejectsInvalidAttachmentReadArgumentsBeforeLookingUpAnAttachment() {
+        assertThatThrownBy(() -> reads.invoke("owner", "project", "read_attachment",
+            StudioStore.JSON.createObjectNode().put("attachmentId", "attachment-a").put("offset", "invalid")))
+            .isInstanceOfSatisfying(ApiException.class, error -> assertThat(error.code()).isEqualTo("VALIDATION_ERROR"));
+        assertThatThrownBy(() -> reads.invoke("owner", "project", "read_attachment",
+            StudioStore.JSON.createObjectNode().put("attachmentId", "attachment-a").put("unexpected", true)))
+            .isInstanceOfSatisfying(ApiException.class, error -> assertThat(error.code()).isEqualTo("VALIDATION_ERROR"));
+        verifyNoInteractions(attachments);
     }
 }

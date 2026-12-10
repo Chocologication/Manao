@@ -1,6 +1,7 @@
 package com.manao.poc4.ai.studio;
 
 import static com.manao.poc4.ai.studio.StudioContracts.*;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.manao.poc4.api.ApiException;
 import com.manao.poc4.auth.AuthContracts;
@@ -58,6 +59,16 @@ public final class StudioController implements WebMvcConfigurer, AutoCloseable {
     @PostMapping("/projects/{project}/assistant/turns/{turn}/apply") public ObjectNode apply(Authentication auth, @PathVariable String project, @PathVariable String turn, @RequestBody ApplyInput input) { return apply.apply(auth.getName(), project, turn, input); }
     @GetMapping("/projects/{project}/assistant/applications/pending") public List<ObjectNode> pending(Authentication auth, @PathVariable String project) { return apply.pending(auth.getName(), project); }
     @PostMapping("/projects/{project}/assistant/attachments") public Attachment upload(Authentication auth, @PathVariable String project, @RequestBody Upload input) { return attachments.upload(auth.getName(), project, input); }
+    @PostMapping("/projects/{project}/assistant/attachments/from-team-material")
+    public ResponseEntity<Attachment> importTeamMaterial(Authentication auth, @PathVariable String project,
+            @RequestBody JsonNode input) {
+        if (input == null || !input.isObject() || input.size() != 1 || !input.path("materialId").isTextual()) {
+            throw StudioStore.invalid();
+        }
+        var request = new ImportTeamMaterialInput(input.path("materialId").asText());
+        return ResponseEntity.status(201)
+            .body(attachments.importFromTeamMaterial(auth.getName(), project, request.materialId()));
+    }
     @GetMapping("/projects/{project}/assistant/attachments/{id}") public ResponseEntity<byte[]> download(Authentication auth, @PathVariable String project, @PathVariable String id) {
         var data = attachments.get(auth.getName(), project, id);
         return ResponseEntity.ok().header("Cache-Control", "no-store").header("X-Content-Type-Options", "nosniff")

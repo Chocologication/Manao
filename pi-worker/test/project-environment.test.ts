@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import { getSystemMessageText, type TranscriptContext } from "@earendil-works/pi-ai";
 import { ProgressChain, BackendHttpError } from "../src/backend-client.js";
 import { createPiSession } from "../src/pi-session.js";
@@ -20,12 +21,22 @@ describe("trusted project environment contract", () => {
       { ...NODE_ENVIRONMENTS.find(value => value.executionKind === "task"), mysql: true },
     ]) expect(() => parseProjectEnvironment(invalid)).toThrow(/environment/i);
   });
+  it("accepts v2 environments while preserving v1 fixtures and tool lists", () => {
+    const legacy = parseProjectEnvironment(PYTHON_ENVIRONMENT);
+    expect(legacy.schemaVersion).toBe(1);
+    expect(legacy.tools).not.toContain("read_attachment");
+    const fixture = JSON.parse(readFileSync(new URL("../../fixtures/agent-project-environment/python-fastapi-web-v2.json", import.meta.url), "utf8"));
+    const environment = parseProjectEnvironment(fixture);
+    expect(environment.schemaVersion).toBe(2);
+    expect(environment.tools).toContain("read_attachment");
+    expect(environmentSha256(environment)).toBe("ee686208c0a0336b6358f46c91db15dfe57b23ffe610c3d767d056a6c3f05dde");
+  });
   it.each(Object.keys(PYTHON_ENVIRONMENT))("rejects missing %s instead of guessing defaults", key => {
     const value = { ...PYTHON_ENVIRONMENT }; delete value[key];
     expect(() => parseProjectEnvironment(value)).toThrow(/environment/i);
   });
   it.each([
-    null, [], {}, { ...PYTHON_ENVIRONMENT, schemaVersion: 2 }, { ...PYTHON_ENVIRONMENT, ownerId: "injected" },
+    null, [], {}, { ...PYTHON_ENVIRONMENT, schemaVersion: 3 }, { ...PYTHON_ENVIRONMENT, ownerId: "injected" },
     { ...PYTHON_ENVIRONMENT, templateId: "python-new" }, { ...PYTHON_ENVIRONMENT, language: "java" },
     { ...PYTHON_ENVIRONMENT, framework: "spring-boot" }, { ...PYTHON_ENVIRONMENT, executionKind: "task" },
     { ...PYTHON_ENVIRONMENT, entrypoint: "main.py" }, { ...PYTHON_ENVIRONMENT, pythonVersion: "3.12" },

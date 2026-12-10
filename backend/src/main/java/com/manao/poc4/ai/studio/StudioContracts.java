@@ -1,6 +1,7 @@
 package com.manao.poc4.ai.studio;
 
 import java.util.List;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 public final class StudioContracts {
     private StudioContracts() { }
@@ -19,6 +20,8 @@ public final class StudioContracts {
                             String expectedRevision, List<String> attachmentIds, List<Reference> references) { }
     public record Attachment(String id, String name, String mediaType, long size, boolean truncated) { }
     public record Upload(String name, String mediaType, String base64) { }
+    @JsonIgnoreProperties(ignoreUnknown = false)
+    public record ImportTeamMaterialInput(String materialId) { }
     public record ApplyInput(String requestId, List<String> hunkIds, String expectedRevision) { }
     public record Hunk(String id, int start, List<String> before, List<String> after) { }
     public record FileChange(String path, String before, String after, String beforeSha256,

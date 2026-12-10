@@ -27,14 +27,14 @@ public final class AgentProjectEnvironmentService {
         boolean python = "python".equals(template.language());
         String pythonVersion = runtime.runtime() instanceof RunPolicy.RuntimeInfo.Python value
             ? value.pythonVersion() : null;
-        return new AgentProjectEnvironment(1, template.id(), runtime.runtime().language(),
+        return new AgentProjectEnvironment(2, template.id(), runtime.runtime().language(),
             AgentProjectEnvironment.frameworkFor(template), runtime.isService() ? "service" : "task",
             AgentProjectEnvironment.entrypointFor(template), pythonVersion,
             runtime.isService() ? spec.primaryPort() : null,
             runtime.isService() ? AgentProjectEnvironment.readinessPathFor(template) : null,
             spec.mysql(), spec.redis(), AgentProjectEnvironment.filePolicyFor(template),
             AgentProjectEnvironment.goalsFor(template), python ? List.of("main", "test") : List.of(),
-            AgentProjectEnvironment.toolsFor(template));
+            AgentProjectEnvironment.toolsFor(template, 2));
     }
 
     static ApiException missing() {

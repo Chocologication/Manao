@@ -55,6 +55,11 @@ const applicationArgs = Type.Object({
 
 const appHttpGetArgs = Type.Object({ runId: Type.String(), path: Type.String({ maxLength: 2048 }) }, { additionalProperties: false });
 const imageArgs = Type.Object({attachmentId:Type.Optional(Type.String()),cursor:Type.Optional(Type.String())},{additionalProperties:false});
+const attachmentArgs = Type.Object({
+  attachmentId: Type.String({ minLength: 1, maxLength: 64 }),
+  offset: Type.Optional(Type.Integer({ minimum: 0 })),
+  limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 16000 })),
+}, { additionalProperties: false });
 
 /**
  * Creates the applicable sequential tool definitions. The SDK runs the loop; these tools
@@ -134,6 +139,25 @@ export function createProjectTools(deps: ProjectToolDeps, value: ProjectEnvironm
       async execute(toolCallId,params: Static<typeof imageArgs>,signal) {
         if(Object.keys(params).length>1)throw new Error("Use attachmentId or cursor");
         return await invoke(toolCallId,"read_image",params,signal);
+      },
+    },
+    {
+      name: "read_attachment", label: "Read assistant attachment",
+      description: "Reads a page of extracted text from an assistant attachment. Omit offset and limit for the first 8000-character page.",
+      parameters: attachmentArgs,
+      executionMode: "sequential",
+      async execute(toolCallId, params: Static<typeof attachmentArgs>, signal) {
+        const keys = Object.keys(params);
+        if (keys.some(key => !["attachmentId", "offset", "limit"].includes(key))
+          || typeof params.attachmentId !== "string" || params.attachmentId.length < 1 || params.attachmentId.length > 64
+          || (params.offset !== undefined && (!Number.isInteger(params.offset) || params.offset < 0))
+          || (params.limit !== undefined && (!Number.isInteger(params.limit) || params.limit < 1 || params.limit > 16000))) {
+          throw new Error("Invalid attachment read arguments");
+        }
+        const args: Record<string, unknown> = { attachmentId: params.attachmentId };
+        if (params.offset !== undefined) args.offset = params.offset;
+        if (params.limit !== undefined) args.limit = params.limit;
+        return await invoke(toolCallId, "read_attachment", args, signal);
       },
     },
     {

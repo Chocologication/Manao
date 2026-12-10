@@ -53,7 +53,7 @@ public final class AgentProjectTools {
     /** Key-sorted serialization: the canonical form the request digest is computed over. */
     private static final ObjectMapper CANONICAL = new ObjectMapper()
         .configure(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS, true);
-    private static final Set<String> KNOWN_TOOLS = Set.of("list_files", "read_file", "write_file", "build", "application", "app_http_get", "read_image", "python_dependencies");
+    private static final Set<String> KNOWN_TOOLS = Set.of("list_files", "read_file", "write_file", "build", "application", "app_http_get", "read_image", "read_attachment", "python_dependencies");
     /** Tools that register a durable side effect and are blocked while another call is unsettled. */
     private static final Set<String> SIDE_EFFECT_TOOLS = Set.of("write_file", "build", "python_dependencies");
     private static final String BUILD_TOOL = "build";
@@ -72,6 +72,10 @@ public final class AgentProjectTools {
     public void setStudio(com.manao.poc4.ai.studio.StudioProposals studio) { this.studio = studio; }
     private final AgentAttachmentService attachments;
     private final AgentPythonDependencyTools dependencies;
+    private com.manao.poc4.ai.studio.StudioAttachments studioAttachments;
+    public void setStudioAttachments(com.manao.poc4.ai.studio.StudioAttachments attachments) {
+        this.studioAttachments = attachments;
+    }
 
     public AgentProjectTools(AgentTaskStore tasks, WorkspaceStore store, WorkspaceService workspace,
                              WorkspaceOperationService operations, ProjectLifecycleGate lifecycle,
@@ -473,8 +477,38 @@ public final class AgentProjectTools {
             case "read_file" -> readFile(owner, row.taskId(), request, AgentFilePolicy.forEnvironment(tasks.environmentOf(row.taskId())));
             case "write_file" -> writeFile(owner, row, request, AgentFilePolicy.forEnvironment(tasks.environmentOf(row.taskId())));
             case "read_image" -> readImage(row,request);
+            case "read_attachment" -> readAttachment(owner, row, request);
             default -> throw new IllegalStateException("unsupported tool: " + request.name());
         };
+    }
+
+    private AgentContracts.ToolResult readAttachment(AgentTaskStore.TaskOwner owner, AgentTaskStore.ToolCallRow row,
+                                                      AgentContracts.ToolRequest request) {
+        var environment = tasks.environmentOf(row.taskId());
+        if (environment == null || !environment.tools().contains("read_attachment")) {
+            throw new ApiException("VALIDATION_ERROR", 422, "Attachment reading is unavailable for this task");
+        }
+        if (studioAttachments == null) throw new ApiException("AI_ATTACHMENT_UNAVAILABLE", 503, "Attachment reading is unavailable");
+        JsonNode args = request.args();
+        var fields = args.fieldNames();
+        while (fields.hasNext()) if (!Set.of("attachmentId", "offset", "limit").contains(fields.next())) throw new ApiException("VALIDATION_ERROR", 422, "Invalid attachment read arguments");
+        JsonNode attachmentId = args.get("attachmentId");
+        if (attachmentId == null || !attachmentId.isTextual() || attachmentId.asText().isBlank() || attachmentId.asText().length() > 64) {
+            throw new ApiException("VALIDATION_ERROR", 422, "Invalid attachment read arguments");
+        }
+        int offset = integerArgument(args, "offset", 0, 0, Integer.MAX_VALUE);
+        int limit = integerArgument(args, "limit", 8000, 1, 16000);
+        JsonNode data = studioAttachments.readExtractedText(owner.ownerId(), owner.projectId(), attachmentId.asText(), offset, limit);
+        return new AgentContracts.ToolResult(request.toolCallId(), Long.toString(store.findProject(owner.projectId()).workspaceRevision()), data, false);
+    }
+
+    private static int integerArgument(JsonNode args, String key, int fallback, int minimum, int maximum) {
+        JsonNode value = args.get(key);
+        if (value == null) return fallback;
+        if (!value.isIntegralNumber() || !value.canConvertToInt() || value.asInt() < minimum || value.asInt() > maximum) {
+            throw new ApiException("VALIDATION_ERROR", 422, "Invalid attachment read arguments");
+        }
+        return value.asInt();
     }
 
     private AgentContracts.ToolResult readImage(AgentTaskStore.ToolCallRow row,AgentContracts.ToolRequest request) {

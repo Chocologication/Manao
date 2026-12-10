@@ -6,6 +6,9 @@ import { AgentConversationPanel, type AgentConversationPanelProps } from '../Age
 import { getAgentToolCallResult } from '@/api/agentTaskApi';
 import { getMe } from '@/api/authApi';
 import { createUuid } from '@/lib/uuid';
+import { listTeamMaterials } from '@/api/teamApi';
+import type { ProjectTeamContext } from '@/contracts/project';
+import type { TeamMaterialView } from '@/contracts/team';
 import { authSession, connectionRegistry, handleSessionRevoked } from '@/app/appRuntime';
 import { ApiRequestError } from '@/api/ApiRequestError';
 import { useWorkspaceSession } from '@/features/editor/workspaceSession';
@@ -20,7 +23,7 @@ import { ReviewChanges } from './ReviewChanges';
 import { ToolProgress, ValidationResult } from './ToolProgress';
 import './Studio.css';
 
-type Props = AgentConversationPanelProps & { layout: 'main' | 'side'; onLayoutChange(): void };
+type Props = AgentConversationPanelProps & { layout: 'main' | 'side'; onLayoutChange(): void; teamContext?: ProjectTeamContext };
 type Draft = { text: string; mode: 'CHAT' | 'TASK'; policy: 'AUTO' | 'REVIEW'; attachments: Attachment[]; references: Reference[] };
 const newDraft = (): Draft => ({ text: '', mode: 'CHAT', policy: 'REVIEW', attachments: [], references: [] });
 function read<T>(key: string, fallback: T): T { try { return JSON.parse(sessionStorage.getItem(key) ?? 'null') ?? fallback; } catch { return fallback; } }
@@ -57,7 +60,7 @@ function StudioPanel(props: Props & { onLegacy(): void }) {
   const [draft, setDraft] = useState<Draft>(() => readDraft(`${prefix}.draft.${selected ?? 'new'}`));
   const [modelId, setModelId] = useState<string>(() => read(`manao.studio.model.${userId}`, ''));
   const [settings, setSettings] = useState(false), [historyOpen, setHistoryOpen] = useState(false), [search, setSearch] = useState('');
-  const [sending, setSending] = useState(false), [uploading, setUploading] = useState(false), [error, setError] = useState('');
+  const [sending, setSending] = useState(false), [uploading, setUploading] = useState(false), [importingTeamMaterial, setImportingTeamMaterial] = useState(false), [error, setError] = useState('');
   const [pendingIntent, setPendingIntent] = useState<TurnInput | null>(() => readIntent(`${prefix}.intent.${selected}`));
   const [retryStream, setRetryStream] = useState(0), [connection, setConnection] = useState('');
   const [referenceKind, setReferenceKind] = useState<'code' | 'logs' | null>(null), [referenceText, setReferenceText] = useState('');
@@ -65,8 +68,14 @@ function StudioPanel(props: Props & { onLegacy(): void }) {
   const scroller = useRef<HTMLDivElement>(null), fileInput = useRef<HTMLInputElement>(null), textarea = useRef<HTMLTextAreaElement>(null);
   const sendGuard = useRef(false), scope = useRef({ alive: true, selected }); scope.current.selected = selected;
   const propsRef = useRef(props); propsRef.current = props;
+  const teamContext = props.teamContext;
   useEffect(() => { scope.current.alive = true; return () => { scope.current.alive = false; }; }, []);
   const models = useQuery({ queryKey: api.studioKeys.models(userId), queryFn: api.listModels, enabled: activated && !!userId, retry: false });
+  const teamMaterials = useQuery({ queryKey: ['studio-team-materials', teamContext?.teamId],
+    queryFn: ({ signal }) => teamContext ? listTeamMaterials(teamContext.teamId, undefined, signal) : Promise.resolve([]),
+    select: materials => teamContext ? materials.filter(material =>
+      material.teamTaskId === null || material.teamTaskId === teamContext.teamTaskId) : [],
+    enabled: !!teamContext, retry: false });
   const conversations = useQuery({ queryKey: api.studioKeys.conversations(userId, projectId), queryFn: () => api.listConversations(projectId), enabled: activated && !!userId, retry: false });
   const turns = useQuery({ queryKey: api.studioKeys.turns(userId, projectId, selected), queryFn: ({ signal }) => api.listTurns(projectId, selected!, signal), enabled: activated && !!selected && !!userId, retry: false,
     refetchInterval: query => query.state.data?.some(t => isActive(t) || ['APPLYING', 'VALIDATING'].includes(t.application?.state ?? '')) ? 2000 : false });
@@ -77,7 +86,7 @@ function StudioPanel(props: Props & { onLegacy(): void }) {
   useEffect(() => write(`manao.studio.model.${userId}`, modelId), [modelId, userId]);
   useEffect(() => write(`${prefix}.draft.${selected ?? 'new'}`, draft), [draft, prefix, selected]);
   const choose = (id: string) => {
-    if (sending || uploading) return;
+    if (sending || uploading || importingTeamMaterial) return;
     write(`${prefix}.draft.${selected ?? 'new'}`, draft); write(`${prefix}.selected`, id);
     setDraft(readDraft(`${prefix}.draft.${id}`)); setSelected(id); setPendingIntent(readIntent(`${prefix}.intent.${id}`));
     setError(''); setHistoryOpen(false); setNearBottom(true);
@@ -135,7 +144,7 @@ function StudioPanel(props: Props & { onLegacy(): void }) {
     if (element.firstElementChild) observer.observe(element.firstElementChild); return () => observer.disconnect();
   }, [selected, nearBottom]);
   const create = async () => {
-    if (creating || sending || uploading) return;
+    if (creating || sending || uploading || importingTeamMaterial) return;
     setCreating(true); setError('');
     try { const conversation = await api.createConversation(projectId, createUuid()); if (!scope.current.alive) return; await client.invalidateQueries({ queryKey: api.studioKeys.conversations(userId, projectId) }); choose(conversation.id); }
     catch (failure) { if (scope.current.alive) setError(errorText(failure)); } finally { if (scope.current.alive) setCreating(false); }
@@ -143,7 +152,7 @@ function StudioPanel(props: Props & { onLegacy(): void }) {
   const updateDraft = (next: Partial<Draft>) => setDraft(old => ({ ...old, ...next }));
   const taskBlocked = props.pollFailed || props.writePending || props.reloading || !props.runAuthorityKnown || !!props.task?.writesLocked || dirtyCount > 0 || revision == null || draft.text.trim().length > 6000;
   const send = async (retry?: TurnInput) => {
-    if (sendGuard.current || active || uploading || !retry && (!model || !!pendingIntent || !draft.text.trim()) || !retry && draft.mode === 'TASK' && (taskBlocked || !model?.tools)) return;
+    if (sendGuard.current || active || uploading || importingTeamMaterial || !retry && (!model || !!pendingIntent || !draft.text.trim()) || !retry && draft.mode === 'TASK' && (taskBlocked || !model?.tools)) return;
     sendGuard.current = true; setSending(true); setError('');
     const mode = retry?.mode ?? draft.mode;
     if (mode === 'TASK') props.onSubmissionPendingChange?.(true);
@@ -172,7 +181,7 @@ function StudioPanel(props: Props & { onLegacy(): void }) {
     finally { sendGuard.current = false; if (scope.current.alive) setSending(false); if (mode === 'TASK') propsRef.current.onSubmissionPendingChange?.(false); }
   };
   const upload = async (files: FileList | File[]) => {
-    if (uploading || sending) return;
+    if (uploading || importingTeamMaterial || sending) return;
     const list = Array.from(files);
     if (draft.attachments.length + list.length > 8 || list.some(f => f.size > 8 * 1024 * 1024 || f.size === 0) || draft.attachments.reduce((n, f) => n + f.size, 0) + list.reduce((n, f) => n + f.size, 0) > 16 * 1024 * 1024) { setError('最多 8 个附件，单个 8 MiB，总计 16 MiB。'); return; }
     setUploading(true); setError('');
@@ -185,8 +194,23 @@ function StudioPanel(props: Props & { onLegacy(): void }) {
     } catch (failure) { if (scope.current.alive) setError(errorText(failure)); }
     finally { if (scope.current.alive) setUploading(false); if (fileInput.current) fileInput.current.value = ''; }
   };
+  const importTeamMaterial = async (material: TeamMaterialView | undefined) => {
+    if (!material || uploading || importingTeamMaterial || sending) return;
+    const currentSize = draft.attachments.reduce((total, attachment) => total + attachment.size, 0);
+    if (draft.attachments.length >= 8 || material.sizeBytes <= 0 || material.sizeBytes > 8 * 1024 * 1024
+      || currentSize + material.sizeBytes > 16 * 1024 * 1024) {
+      setError('最多 8 个附件，单个 8 MiB，总计 16 MiB。');
+      return;
+    }
+    setImportingTeamMaterial(true); setError('');
+    try {
+      const imported = await api.importTeamMaterialAttachment(projectId, material.id);
+      if (scope.current.alive) setDraft(old => ({ ...old, attachments: [...old.attachments, imported] }));
+    } catch (failure) { if (scope.current.alive) setError(errorText(failure)); }
+    finally { if (scope.current.alive) setImportingTeamMaterial(false); }
+  };
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } };
-  const history = <div className="studio-history-list"><label><span className="sr-only">搜索会话</span><input placeholder="搜索会话…" value={search} onChange={e => setSearch(e.target.value)} /></label><button className="studio-new-conversation" disabled={creating || sending || uploading} onClick={() => { void create(); }}><Plus size={15} />新建会话</button>{conversations.data?.filter(c => c.title.toLowerCase().includes(search.toLowerCase())).map(c => <button key={c.id} aria-current={selected === c.id ? 'page' : undefined} disabled={sending || uploading} onClick={() => choose(c.id)}><MessageSquare size={14} /><span>{c.title}<small>{new Date(c.updatedAt).toLocaleDateString('zh-CN')}</small></span></button>)}{conversations.isError && <button onClick={() => { void conversations.refetch(); }}>会话加载失败，重试</button>}</div>;
+  const history = <div className="studio-history-list"><label><span className="sr-only">搜索会话</span><input placeholder="搜索会话…" value={search} onChange={e => setSearch(e.target.value)} /></label><button className="studio-new-conversation" disabled={creating || sending || uploading || importingTeamMaterial} onClick={() => { void create(); }}><Plus size={15} />新建会话</button>{conversations.data?.filter(c => c.title.toLowerCase().includes(search.toLowerCase())).map(c => <button key={c.id} aria-current={selected === c.id ? 'page' : undefined} disabled={sending || uploading || importingTeamMaterial} onClick={() => choose(c.id)}><MessageSquare size={14} /><span>{c.title}<small>{new Date(c.updatedAt).toLocaleDateString('zh-CN')}</small></span></button>)}{conversations.isError && <button onClick={() => { void conversations.refetch(); }}>会话加载失败，重试</button>}</div>;
   return <section className="studio" data-layout={props.layout} aria-label="Manao AI 对话">
     <header className="studio-header"><div className="studio-title"><span className="studio-logo"><Sparkles size={19} /></span><div><strong>Manao AI</strong><span>想法，从这里开始</span></div></div><div className="studio-header-actions"><button className="studio-icon" title="新建会话" aria-label="新建会话" disabled={creating || sending || uploading} onClick={() => { void create(); }}><Plus size={18} /></button><button className="studio-icon" title="会话历史" aria-label="会话历史" aria-expanded={historyOpen} onClick={() => setHistoryOpen(!historyOpen)}><History size={17} /></button><button className="studio-icon" title="模型设置" aria-label="模型设置" onClick={() => setSettings(true)}><Settings2 size={17} /></button><button className="studio-icon" title={props.layout === 'main' ? '切换到右侧面板' : '切换到主区域'} aria-label={props.layout === 'main' ? '切换到右侧面板' : '切换到主区域'} onClick={props.onLayoutChange}>{props.layout === 'main' ? <Minimize2 size={17} /> : <Maximize2 size={17} />}</button></div></header>
     {historyOpen && <div className="studio-history-popover" role="region" aria-label="会话历史列表">{history}<button className="studio-configure" onClick={props.onLegacy}>查看旧版会话</button></div>}
@@ -202,15 +226,20 @@ function StudioPanel(props: Props & { onLegacy(): void }) {
       {pendingIntent && !active && <div className="studio-notice">上次发送的结果尚未确认。<button disabled={sending} onClick={() => { void send(pendingIntent); }}>检查上次发送结果</button></div>}
       <div className="studio-composer" onDragOver={e => { e.preventDefault(); }} onDrop={e => { e.preventDefault(); void upload(e.dataTransfer.files); }}>
         <div className="studio-composer-top"><div className="studio-mode" role="group" aria-label="对话模式"><button aria-pressed={draft.mode === 'CHAT'} disabled={sending} onClick={() => updateDraft({ mode: 'CHAT' })}><MessageSquare size={14} />聊天</button><button aria-pressed={draft.mode === 'TASK'} disabled={sending} onClick={() => updateDraft({ mode: 'TASK' })}><Terminal size={14} />任务</button></div>{draft.mode === 'TASK' ? <select aria-label="变更应用方式" value={draft.policy} disabled={sending} onChange={e => updateDraft({ policy: e.target.value as Draft['policy'] })}><option value="REVIEW">审阅后应用</option><option value="AUTO">自动应用</option></select> : <span className="studio-read-only">项目只读</span>}</div>
-        {(draft.references.length > 0 || draft.attachments.length > 0) && <div className="studio-chips">{draft.references.map((ref, i) => <span key={`${ref.kind}${i}`}><FileCode2 size={12} />{ref.kind === 'code' ? '代码片段' : ref.kind === 'logs' ? '日志片段' : ref.path}<button aria-label={`移除引用 ${ref.path}`} disabled={sending} onClick={() => updateDraft({ references: draft.references.filter((_, n) => i !== n) })}><X size={11} /></button></span>)}{draft.attachments.map(file => <span key={file.id}>{file.mediaType.startsWith('image/') ? <ImagePlus size={12} /> : <Paperclip size={12} />}{file.name}{file.truncated && '（已截断）'}<button disabled={sending || uploading} aria-label={`移除附件 ${file.name}`} onClick={() => updateDraft({ attachments: draft.attachments.filter(f => f.id !== file.id) })}><X size={11} /></button></span>)}</div>}
+        {(draft.references.length > 0 || draft.attachments.length > 0) && <div className="studio-chips">{draft.references.map((ref, i) => <span key={`${ref.kind}${i}`}><FileCode2 size={12} />{ref.kind === 'code' ? '代码片段' : ref.kind === 'logs' ? '日志片段' : ref.path}<button aria-label={`移除引用 ${ref.path}`} disabled={sending} onClick={() => updateDraft({ references: draft.references.filter((_, n) => i !== n) })}><X size={11} /></button></span>)}{draft.attachments.map(file => <span key={file.id}>{file.mediaType.startsWith('image/') ? <ImagePlus size={12} /> : <Paperclip size={12} />}{file.name}{file.truncated && '（已截断）'}<button disabled={sending || uploading || importingTeamMaterial} aria-label={`移除附件 ${file.name}`} onClick={() => updateDraft({ attachments: draft.attachments.filter(f => f.id !== file.id) })}><X size={11} /></button></span>)}</div>}
         <textarea ref={textarea} aria-label="消息输入" placeholder={draft.mode === 'CHAT' ? '聊聊想法，或询问当前项目…' : '描述要完成的任务…'} value={draft.text} maxLength={draft.mode === 'TASK' ? 6000 : 24000} disabled={sending} onChange={e => updateDraft({ text: e.target.value })} onKeyDown={onKeyDown} onPaste={e => { if (e.clipboardData.files.length) { e.preventDefault(); void upload(e.clipboardData.files); } }} />
-        <div className="studio-composer-bottom"><div className="studio-composer-tools"><button className="studio-icon" aria-label="上传附件" title="图片、PDF、Word、文本" disabled={uploading || sending} onClick={() => fileInput.current?.click()}><Paperclip size={17} /></button><input ref={fileInput} className="sr-only" type="file" aria-label="选择附件" multiple accept="image/png,image/jpeg,image/webp,.pdf,.docx,.txt,.md,.log,.java,.py,.ts,.tsx,.js,.json,.xml,.yaml,.yml,.csv,.css,.html,.sql" onChange={e => { if (e.target.files) void upload(e.target.files); }} />
+        <div className="studio-composer-bottom"><div className="studio-composer-tools"><button className="studio-icon" aria-label="上传附件" title="图片、PDF、Word、Excel、文本" disabled={uploading || importingTeamMaterial || sending} onClick={() => fileInput.current?.click()}><Paperclip size={17} /></button><input ref={fileInput} className="sr-only" type="file" aria-label="选择附件" multiple accept="image/png,image/jpeg,image/webp,.pdf,.docx,.xlsx,.txt,.md,.log,.java,.py,.ts,.tsx,.js,.json,.xml,.yaml,.yml,.csv,.css,.html,.sql" onChange={e => { if (e.target.files) void upload(e.target.files); }} />
+          {props.teamContext && <select aria-label="从团队资料添加" value="" disabled={uploading || importingTeamMaterial || sending || teamMaterials.isPending || teamMaterials.isError || !teamMaterials.data?.length}
+            onChange={event => { const material = teamMaterials.data?.find(item => item.id === event.target.value); event.target.value = ''; void importTeamMaterial(material); }}>
+            <option value="">{importingTeamMaterial ? '正在添加团队资料…' : '从团队资料添加'}</option>
+            {teamMaterials.data?.map(material => <option key={material.id} value={material.id}>{material.filename}</option>)}
+          </select>}
           <button className="studio-icon" aria-label="引用当前文件" title="引用当前文件" disabled={!activePath || sending || draft.references.length >= 12} onClick={() => { if (activePath && !draft.references.some(r => r.kind === 'file' && r.path === activePath)) updateDraft({ references: [...draft.references, { kind: 'file', path: activePath }] }); }}><FileCode2 size={17} /></button><button className="studio-icon" aria-label="添加代码引用" title="添加代码引用" disabled={sending || draft.references.length >= 12} onClick={() => { setReferenceKind('code'); setReferenceText(''); }}><span className="studio-code-symbol">{'</>'}</span></button><button className="studio-icon" aria-label="添加日志引用" title="添加日志引用" disabled={sending || draft.references.length >= 12} onClick={() => { setReferenceKind('logs'); setReferenceText(''); }}><Clock3 size={16} /></button>
           <select aria-label="选择模型" value={model?.id ?? ''} onChange={e => setModelId(e.target.value)} disabled={sending || models.isPending}>{!models.data?.length && <option value="">配置模型后开始</option>}{models.data?.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}</select></div>
-          {active ? <button className="studio-stop" aria-label="停止生成" disabled={active.state === 'STOPPING'} onClick={() => { setError(''); void api.stopTurn(projectId, active.id).then(updateTurn).catch(f => setError(errorText(f))); }}><Square size={12} fill="currentColor" />{active.state === 'STOPPING' ? '正在停止…' : '停止'}</button> : <button className="studio-send" aria-label="发送消息" title="Enter 发送，Shift + Enter 换行" disabled={sending || uploading || !draft.text.trim() || !model || !!pendingIntent || draft.mode === 'TASK' && (taskBlocked || !model.tools)} onClick={() => { void send(); }}><ArrowUp size={18} /></button>}
+          {active ? <button className="studio-stop" aria-label="停止生成" disabled={active.state === 'STOPPING'} onClick={() => { setError(''); void api.stopTurn(projectId, active.id).then(updateTurn).catch(f => setError(errorText(f))); }}><Square size={12} fill="currentColor" />{active.state === 'STOPPING' ? '正在停止…' : '停止'}</button> : <button className="studio-send" aria-label="发送消息" title="Enter 发送，Shift + Enter 换行" disabled={sending || uploading || importingTeamMaterial || !draft.text.trim() || !model || !!pendingIntent || draft.mode === 'TASK' && (taskBlocked || !model.tools)} onClick={() => { void send(); }}><ArrowUp size={18} /></button>}
         </div>
       </div>
-      <div className="studio-composer-hint"><span>{uploading ? '附件上传中…' : active ? connection || (active.state === 'STOPPING' ? '正在停止任务，结束后恢复编辑权限' : '任务正在执行') : draft.mode === 'TASK' && dirtyCount ? '请先保存编辑器中的修改' : draft.mode === 'TASK' ? draft.policy === 'REVIEW' ? '先生成变更方案，经审阅后应用到项目文件' : '任务将直接修改当前项目' : '按需读取项目上下文，不修改文件或执行命令'}</span>{active?.mode === 'CHAT' && connection.includes('中断') ? <button onClick={() => setRetryStream(n => n + 1)}>重连</button> : <span>Enter 发送 · Shift + Enter 换行</span>}</div>
+      <div className="studio-composer-hint"><span>{uploading ? '附件上传中…' : importingTeamMaterial ? '正在添加团队资料…' : active ? connection || (active.state === 'STOPPING' ? '正在停止任务，结束后恢复编辑权限' : '任务正在执行') : draft.mode === 'TASK' && dirtyCount ? '请先保存编辑器中的修改' : draft.mode === 'TASK' ? draft.policy === 'REVIEW' ? '先生成变更方案，经审阅后应用到项目文件' : '任务将直接修改当前项目' : '按需读取项目上下文，不修改文件或执行命令'}</span>{props.teamContext && teamMaterials.isLoading && <span role="status">正在加载团队资料…</span>}{props.teamContext && teamMaterials.isError && <button onClick={() => { void teamMaterials.refetch(); }}>团队资料加载失败，重试</button>}{active?.mode === 'CHAT' && connection.includes('中断') ? <button onClick={() => setRetryStream(n => n + 1)}>重连</button> : <span>Enter 发送 · Shift + Enter 换行</span>}</div>
       {!models.isPending && !models.data?.length && <button className="studio-configure" onClick={() => setSettings(true)}>{models.isError ? '模型列表加载失败，打开设置重试' : '添加你的 API 地址、Key 和模型'}</button>}
     </div>
     {settings && <ModelSettings models={models.data ?? []} onClose={() => setSettings(false)} onSaved={saved => { void client.invalidateQueries({ queryKey: api.studioKeys.models(userId) }); if (saved) { setModelId(saved.id); setSettings(false); } }} />}

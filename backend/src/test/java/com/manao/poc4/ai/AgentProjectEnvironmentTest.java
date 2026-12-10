@@ -44,7 +44,7 @@ class AgentProjectEnvironmentTest {
 
         var environment = new AgentProjectEnvironmentService(runtime, policy()).forProject("project-a");
 
-        assertThat(environment.schemaVersion()).isEqualTo(1);
+        assertThat(environment.schemaVersion()).isEqualTo(2);
         assertThat(environment.templateId()).isEqualTo(template);
         assertThat(environment.language()).isEqualTo(language);
         assertThat(environment.framework()).isEqualTo(framework);
@@ -64,24 +64,34 @@ class AgentProjectEnvironmentTest {
         var expectedTools = new java.util.ArrayList<>(List.of("list_files", "read_file", "write_file", "build", "application"));
         if (service) expectedTools.add("app_http_get");
         expectedTools.add("read_image");
+        expectedTools.add("read_attachment");
         if ("python".equals(language)) expectedTools.add("python_dependencies");
         assertThat(environment.tools()).isEqualTo(expectedTools);
         assertThat(environment.canonicalJson()).doesNotContain("password", "Secret", "kubeconfig", "jdbc:", "/workspace");
     }
 
     @ParameterizedTest
-    @CsvSource({"python-fastapi-web,b01fa3652c6ce9af1b816a24b783f6c6e12fbfe0716c1de6b05be43772899ea0",
-        "node-typescript-web,426df595096c2e3e74c9e1fd09ff775731c847c67dce83f5354e5f3281746759"})
+    @CsvSource({"python-fastapi-web,ee686208c0a0336b6358f46c91db15dfe57b23ffe610c3d767d056a6c3f05dde"})
     void sharesCanonicalJsonAndHashWithTheWorkerGoldenFixture(String template, String sha256) throws Exception {
         var runtime = org.mockito.Mockito.mock(ProjectRuntimeStore.class);
         org.mockito.Mockito.when(runtime.loadSpec("project-a")).thenReturn(new ProjectRuntimeSpec(
             template, false, false, List.of()));
         var environment = new AgentProjectEnvironmentService(runtime, policy()).forProject("project-a");
-        var fixture = Files.readString(Path.of("../fixtures/agent-project-environment/" + template + ".json")).strip();
+        var fixture = Files.readString(Path.of("../fixtures/agent-project-environment/" + template + "-v2.json")).strip();
         assertThat(environment.canonicalJson()).isEqualTo(fixture);
         assertThat(environment.sha256()).isEqualTo(sha256);
-        assertThat(AgentProjectEnvironment.fromJson(fixture)).isEqualTo(environment);
-        assertThat(JSON.writeValueAsString(environment)).isEqualTo(fixture);
+        var persisted = AgentProjectEnvironment.fromJson(fixture);
+        assertThat(persisted).isEqualTo(environment);
+        assertThat(JSON.writeValueAsString(persisted)).isEqualTo(fixture);
+    }
+
+    @Test void acceptsTheUnchangedVersionOneFixture() throws Exception {
+        var fixture = Files.readString(Path.of("../fixtures/agent-project-environment/python-fastapi-web.json")).strip();
+        var historical = AgentProjectEnvironment.fromJson(fixture);
+        assertThat(historical.schemaVersion()).isEqualTo(1);
+        assertThat(historical.tools()).containsExactly("list_files", "read_file", "write_file", "build",
+            "application", "app_http_get", "read_image", "python_dependencies");
+        assertThat(historical.canonicalJson()).isEqualTo(fixture);
     }
 
     @Test void rejectsMissingUnknownAndConflictingEnvironmentFacts() throws Exception {

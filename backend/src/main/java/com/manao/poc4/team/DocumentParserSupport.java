@@ -75,6 +75,14 @@ public final class DocumentParserSupport {
         }
     }
 
+    public static AssistantExtraction parseAssistantSpreadsheet(String filename, byte[] bytes) {
+        Parsed parsed = parse(filename, bytes);
+        if (parsed.format() != Format.XLSX) {
+            throw error("TEAM_MATERIAL_UNSUPPORTED", 422);
+        }
+        return new AssistantExtraction(parsed.text(), parsed.truncated());
+    }
+
     private static Format detect(String filename, byte[] bytes) {
         String lower = filename.toLowerCase(Locale.ROOT);
         int dot = lower.lastIndexOf('.');
@@ -275,6 +283,8 @@ public final class DocumentParserSupport {
             return format.mediaType;
         }
     }
+
+    public record AssistantExtraction(String text, boolean truncated) { }
 
     enum Format {
         JPEG("image/jpeg", 0),

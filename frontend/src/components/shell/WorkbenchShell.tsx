@@ -994,6 +994,7 @@ export function WorkbenchShell({ project }: { project: ProjectSummary }) {
                   historyTarget={historyTarget}
                   uiActive={aiMode}
                   projectId={project.id}
+                  teamContext={project.teamContext}
                   userId={userId}
                   task={agentTask}
                   settledTask={settledAgentTask}

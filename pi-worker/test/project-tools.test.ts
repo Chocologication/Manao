@@ -113,6 +113,23 @@ describe("worker project tools", () => {
     }
   });
 
+  it("registers and forwards paged attachment reads only when the v2 environment lists the tool", async () => {
+    const legacyTools = createEnvironmentTools({ backend: backendStub() as never, taskId: "legacy", getRevision: () => "7" }, JAVA_ENVIRONMENT);
+    expect(legacyTools.map(tool => tool.name)).not.toContain("read_attachment");
+    const backend = backendStub([toolResult("attachment-page", { attachmentId: "a", content: "page", offset: 8000 })]);
+    const environment = { ...JAVA_ENVIRONMENT, schemaVersion: 2, tools: [...JAVA_ENVIRONMENT.tools, "read_attachment"] } as never;
+    const tools = createEnvironmentTools({ backend: backend as never, taskId: "v2", getRevision: () => "21" }, environment);
+    const reader = tools.find(tool => tool.name === "read_attachment")!;
+    expect(reader).toBeDefined();
+    const schema = JSON.parse(JSON.stringify(reader.parameters));
+    expect(schema.additionalProperties).toBe(false);
+    expect(schema.required).toEqual(["attachmentId"]);
+    const result = await reader.execute("attachment-page", { attachmentId: "a", offset: 8000, limit: 16000 }, undefined, undefined, {} as never);
+    expect(backend.invoke).toHaveBeenCalledWith("v2", { toolCallId: "attachment-page", name: "read_attachment",
+      expectedRevision: 21, args: { attachmentId: "a", offset: 8000, limit: 16000 } });
+    expect(result.details.data).toEqual({ attachmentId: "a", content: "page", offset: 8000 });
+  });
+
   it("exposes no built-in file or shell tool surface", () => {
     const backend = backendStub();
     const tools = createProjectTools({ backend: backend as never, taskId: "task-1", getRevision: () => "7" });

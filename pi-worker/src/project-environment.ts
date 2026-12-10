@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 /** Backend-owned task snapshot. Its key and array ordering is part of the digest contract. */
 export interface ProjectEnvironment {
-  readonly schemaVersion: 1;
+  readonly schemaVersion: 1 | 2;
   readonly templateId: "java-console" | "java-spring-boot-web" | "python-console" | "python-fastapi-web"
     | "node-javascript-console" | "node-javascript-web" | "node-typescript-console" | "node-typescript-web";
   readonly language: "java" | "python" | "javascript" | "typescript";
@@ -30,6 +30,7 @@ export function parseProjectEnvironment(value: unknown): ProjectEnvironment {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw invalid();
   const input = value as Record<string, unknown>;
   if (Object.keys(input).length !== KEYS.length || KEYS.some(key => !Object.hasOwn(input, key))) throw invalid();
+  if (input.schemaVersion !== 1 && input.schemaVersion !== 2) throw invalid();
   if (typeof input.templateId !== "string" || !TEMPLATES.includes(input.templateId as typeof TEMPLATES[number])) throw invalid();
   const template = input.templateId as ProjectEnvironment["templateId"];
   const python = template.startsWith("python-");
@@ -43,9 +44,10 @@ export function parseProjectEnvironment(value: unknown): ProjectEnvironment {
   const tools = ["list_files", "read_file", "write_file", "build", "application"];
   if (service) tools.push("app_http_get");
   tools.push("read_image");
+  if (input.schemaVersion === 2) tools.push("read_attachment");
   if (python) tools.push("python_dependencies");
   const environment: ProjectEnvironment = {
-    schemaVersion: 1, templateId: template, language: node ? typescript ? "typescript" : "javascript" : python ? "python" : "java",
+    schemaVersion: input.schemaVersion, templateId: template, language: node ? typescript ? "typescript" : "javascript" : python ? "python" : "java",
     framework: service && !node ? python ? "fastapi" : "spring-boot" : "none",
     executionKind: service ? "service" : "task",
     entrypoint: node ? typescript ? "src/main.ts" : "src/main.js" : python ? service ? "app.main:app" : "main.py" : "com.example.app.App",

@@ -45,6 +45,7 @@ export function errorText(error: unknown): string {
     AI_MODEL_INCOMPLETE: '模型输出未完成，已保留收到的内容。', AI_MODEL_UNAVAILABLE: '模型服务暂不可用，请检查配置或稍后重试。',
     AI_WORKER_NOT_CONFIGURED: '任务服务尚未配置。', AI_MODEL_PROTOCOL: '模型服务返回的流格式不兼容。',
     AI_READ_ONLY: '聊天模式只支持读取项目内容，请切换到任务模式执行修改。', AI_STOPPED: '本次请求已停止。',
+    TEAM_DISBANDING: '团队正在解散，暂时无法添加团队资料。', TEAM_MEMBER_REMOVING: '成员正在移除，暂时无法添加团队资料。',
     AI_TOOL_BUDGET: '本次读取或工具调用已达上限，请缩小任务范围后重试。',
     AI_REVIEW_ISOLATED: '审阅模式仅支持读取文件和验证方案，请先应用变更再运行项目。',
     WORKSPACE_CONFLICT: '项目文件已变化，请重新生成变更方案。',

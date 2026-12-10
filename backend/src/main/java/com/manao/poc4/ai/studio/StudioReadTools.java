@@ -12,8 +12,12 @@ public final class StudioReadTools {
     private final WorkspaceService workspace;
     private final RunStore runs;
     private final RunLogService logs;
+    private final StudioAttachments attachments;
     public StudioReadTools(WorkspaceService workspace, RunStore runs, RunLogService logs) {
-        this.workspace = workspace; this.runs = runs; this.logs = logs;
+        this(workspace, runs, logs, null);
+    }
+    public StudioReadTools(WorkspaceService workspace, RunStore runs, RunLogService logs, StudioAttachments attachments) {
+        this.workspace = workspace; this.runs = runs; this.logs = logs; this.attachments = attachments;
     }
     public JsonNode invoke(String owner, String project, String name, JsonNode args) {
         return switch (name) {
@@ -43,7 +47,16 @@ public final class StudioReadTools {
                 for (int i = chunks.size() - 1; i >= 0 && text.length() < 16000; i--) text.insert(0, chunks.get(i).text());
                 yield StudioStore.JSON.createObjectNode().put("runId", id).put("text", text.length() > 16000 ? text.substring(text.length() - 16000) : text.toString()).put("truncated", true);
             }
-            default -> throw new ApiException("AI_READ_ONLY", 422, "Chat permits only list_files, read_file and read_logs");
+            case "read_attachment" -> {
+                if (attachments == null) throw new ApiException("AI_ATTACHMENT_UNAVAILABLE", 503, "Attachment reading is unavailable");
+                var fields = args.fieldNames();
+                while (fields.hasNext()) if (!java.util.Set.of("attachmentId", "offset", "limit").contains(fields.next())) throw StudioStore.invalid();
+                if (!args.path("attachmentId").isTextual()) throw StudioStore.invalid();
+                int offset = integer(args, "offset", 0);
+                int limit = integer(args, "limit", 8000);
+                yield attachments.readExtractedText(owner, project, args.path("attachmentId").asText(), offset, limit);
+            }
+            default -> throw new ApiException("AI_READ_ONLY", 422, "Chat permits only list_files, read_file, read_logs and read_attachment");
         };
     }
     public static void requirePath(String path) {
@@ -53,4 +66,10 @@ public final class StudioReadTools {
         return new ApiException("PATH_FORBIDDEN", 422, "Path is outside the assistant read policy");
     }
     public static String bounded(String text, int limit) { return text.length() > limit ? text.substring(0, limit) : text; }
+    private static int integer(JsonNode args, String name, int defaultValue) {
+        if (!args.has(name)) return defaultValue;
+        JsonNode value = args.get(name);
+        if (value == null || !value.isIntegralNumber() || !value.canConvertToInt()) throw StudioStore.invalid();
+        return value.asInt();
+    }
 }

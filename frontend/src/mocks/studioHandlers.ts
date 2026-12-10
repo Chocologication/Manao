@@ -1,5 +1,8 @@
 import { http, HttpResponse } from 'msw';
 import { readOwnedProjectSummary, resolveUserByAccessToken } from './state';
+import { withMockTeamContext } from './teamHandlers';
+import { listMockTeamMaterials } from './teamHandlers';
+import { createUuid } from '../lib/uuid';
 import { getMockFile, getWorkspaceRevision, resolveFileText, saveMockFile } from './fileFixtures';
 import type { Application, Attachment, Conversation, FileChange, ModelInput, StudioModel, Turn, TurnInput, ApplyInput, Validation } from '../features/ai/studio/types';
 
@@ -51,6 +54,23 @@ export const studioHandlers = [
   http.get(`${base}/applications/pending`, ({ request, params }) => {
     const user = owner(request, String(params.project)); if (!user) return error(404);
     return HttpResponse.json([...turns.values()].filter(row => row.owner === user && row.project === params.project && ['APPLYING', 'VALIDATING'].includes(row.turn.application?.state ?? '')).map(row => ({ ...row.turn.application, turnId: row.turn.id })));
+  }),
+  http.post(`${base}/attachments/from-team-material`, async ({ request, params }) => {
+    const project = String(params.project);
+    const user = owner(request, project);
+    const ownedProject = user ? readOwnedProjectSummary(user, project) : null;
+    const teamContext = ownedProject ? withMockTeamContext(ownedProject).teamContext : null;
+    if (!user || !teamContext) return error(404);
+    const body = await request.json() as { materialId?: unknown };
+    if (!body || typeof body.materialId !== 'string' || body.materialId.length < 1 || body.materialId.length > 64) return error(422, 'VALIDATION_ERROR');
+    const materials = listMockTeamMaterials(teamContext.teamId, teamContext.teamTaskId, user);
+    const material = materials
+      .find(candidate => candidate.id === body.materialId);
+    if (!material) return error(404);
+    const view: Attachment = { id: createUuid(), name: material.filename, mediaType: material.mediaType,
+      size: material.sizeBytes, truncated: material.extractedTruncated };
+    attachments.set(view.id, { owner: user, project, view });
+    return HttpResponse.json(view, { status: 201 });
   }),
   http.get('/api/v1/assistant/models', ({ request }) => { const user = owner(request); return user ? HttpResponse.json(availableModels(user)) : error(401, 'UNAUTHENTICATED'); }),
   http.post('/api/v1/assistant/models', async ({ request }) => {

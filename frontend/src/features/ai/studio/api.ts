@@ -25,6 +25,8 @@ export async function stopTurn(p: string, id: string) { return parseTurn(await g
 export const applyTurn = (p: string, id: string, body: ApplyInput) => getHttpClient().request<Application>(`${root(p)}/turns/${encodeURIComponent(id)}/apply`, { method: 'POST', body });
 export const pendingApplications = (p: string) => getHttpClient().request<(Application & { turnId: string })[]>(`${root(p)}/applications/pending`);
 export const uploadAttachment = (p: string, file: { name: string; mediaType: string; base64: string }) => getHttpClient().request<Attachment>(`${root(p)}/attachments`, { method: 'POST', body: file });
+export const importTeamMaterialAttachment = (p: string, materialId: string) =>
+  getHttpClient().request<Attachment>(`${root(p)}/attachments/from-team-material`, { method: 'POST', body: { materialId } });
 export const openEvents = (p: string, id: string, signal: AbortSignal) => getHttpClient().requestStream(`${root(p)}/turns/${encodeURIComponent(id)}/events`, { signal, suppressUnauthorized: true });
 
 /** A reconnect replaces the current version. Split UTF-8 and CRLF are valid; oversized frames fail closed. */

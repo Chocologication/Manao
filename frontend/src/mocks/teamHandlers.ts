@@ -95,6 +95,13 @@ export function withMockTeamContext(project: ProjectSummary): ProjectSummary {
   return { ...project, teamContext };
 }
 
+export function listMockTeamMaterials(teamId: string, taskId: string, userId: string): MockMaterial[] {
+  const team = teams.get(teamId);
+  if (!team || team.cleanupAfter !== null || !team.members.has(userId)) return [];
+  return [...team.materials.values()].map(({ view }) => view)
+    .filter(material => material.teamTaskId === null || material.teamTaskId === taskId);
+}
+
 export function removeMockTeamProject(projectId: string): void {
   const association = teamProjects.get(projectId);
   if (!association) return;

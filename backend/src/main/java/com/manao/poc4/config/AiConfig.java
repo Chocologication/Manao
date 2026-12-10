@@ -133,10 +133,12 @@ public class AiConfig {
                                         DevelopmentBuildExecutor builds, AgentApplicationTools application,
                                         org.springframework.beans.factory.ObjectProvider<com.manao.poc4.ai.studio.StudioProposals> studio,
                                         com.manao.poc4.ai.AgentAttachmentService attachments,
-                                        com.manao.poc4.workspace.PythonDependencyService dependencies) {
+                                        com.manao.poc4.workspace.PythonDependencyService dependencies,
+                                        org.springframework.beans.factory.ObjectProvider<com.manao.poc4.ai.studio.StudioAttachments> studioAttachments) {
         var tools = new AgentProjectTools(tasks, store, workspace, operations, lifecycle, builds, application, attachments,
             new com.manao.poc4.ai.AgentPythonDependencyTools(tasks, dependencies));
         tools.setStudio(studio.getIfAvailable());
+        tools.setStudioAttachments(studioAttachments.getIfAvailable());
         return tools;
     }
 

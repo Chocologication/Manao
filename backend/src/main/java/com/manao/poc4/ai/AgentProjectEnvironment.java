@@ -34,14 +34,14 @@ public record AgentProjectEnvironment(int schemaVersion, String templateId, Stri
             throw invalid();
         }
         boolean python = "python".equals(template.language());
-        if (schemaVersion != 1 || !template.language().equals(language)
+        if ((schemaVersion != 1 && schemaVersion != 2) || !template.language().equals(language)
                 || !frameworkFor(template).equals(framework)
                 || !(template.isService() ? "service" : "task").equals(executionKind)
                 || !entrypointFor(template).equals(entrypoint)
                 || !filePolicyFor(template).equals(filePolicy)
                 || !goalsFor(template).equals(buildGoals)
                 || !(python ? List.of("main", "test") : List.of()).equals(dependencyGroups)
-                || !toolsFor(template).equals(tools)
+                || !toolsFor(template, schemaVersion).equals(tools)
                 || (python ? !RunPolicy.RuntimeInfo.Python.DEFAULT.pythonVersion().equals(pythonVersion)
                            : pythonVersion != null)
                 || ((python || template.isNode()) && !template.isService() && (mysql || redis))) {
@@ -117,9 +117,14 @@ public record AgentProjectEnvironment(int schemaVersion, String templateId, Stri
     }
 
     static List<String> toolsFor(RuntimeTemplate template) {
+        return toolsFor(template, 1);
+    }
+
+    static List<String> toolsFor(RuntimeTemplate template, int schemaVersion) {
         var tools = new ArrayList<>(List.of("list_files", "read_file", "write_file", "build", "application"));
         if (template.isService()) tools.add("app_http_get");
         tools.add("read_image");
+        if (schemaVersion == 2) tools.add("read_attachment");
         if ("python".equals(template.language())) tools.add("python_dependencies");
         return List.copyOf(tools);
     }

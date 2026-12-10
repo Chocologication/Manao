@@ -20,6 +20,7 @@ import com.manao.poc4.ai.AgentContracts.TaskRequest;
 import com.manao.poc4.ai.AgentContracts.ToolRequest;
 import com.manao.poc4.ai.AgentContracts.ToolResult;
 import com.manao.poc4.api.ApiException;
+import com.manao.poc4.ai.studio.StudioAttachments;
 import com.manao.poc4.persistence.JdbcStoreTestSupport;
 import com.manao.poc4.project.ProjectLifecycleGate;
 import com.manao.poc4.workspace.WorkspaceAgent;
@@ -30,6 +31,7 @@ import com.manao.poc4.workspace.WorkspaceService;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.sql.Timestamp;
+import java.time.Instant;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
@@ -72,6 +74,7 @@ class AgentProjectToolsTest {
         final com.manao.poc4.run.RunStore runStore = mock(com.manao.poc4.run.RunStore.class);
         final com.manao.poc4.log.RunLogService logs = mock(com.manao.poc4.log.RunLogService.class);
         final ProjectApplicationProbe probe = mock(ProjectApplicationProbe.class);
+        final StudioAttachments studioAttachments = mock(StudioAttachments.class);
         final ProjectLifecycleGate gate = new ProjectLifecycleGate();
         final AgentTaskStore tasks;
         final WorkspaceJdbcStore store;
@@ -102,6 +105,7 @@ class AgentProjectToolsTest {
             workspace = new WorkspaceService(store, operations, agent, gate, tasks);
             tools = new AgentProjectTools(tasks, store, workspace, operations, gate, builds,
                 new AgentApplicationTools(tasks, runs, runStore, logs, probe, gate));
+            tools.setStudioAttachments(studioAttachments);
         }
 
         /** The agent answers meta for a live file and echoes every mutate exactly like the real agent. */
@@ -172,6 +176,55 @@ class AgentProjectToolsTest {
 
         @Override public void close() {
             db.close();
+        }
+    }
+
+    @Test
+    void attachmentReadsArePagedOnlyForV2TasksAndHideForeignIds() throws Exception {
+        try (var env = new Harness("python-fastapi-web")) {
+            var page = JSON.createObjectNode().put("attachmentId", "attachment-a").put("offset", 8000)
+                .put("limit", 8000).put("content", "second page").put("hasMore", false);
+            when(env.studioAttachments.readExtractedText(OWNER, PROJECT, "attachment-a", 8000, 8000)).thenReturn(page);
+            var request = new ToolRequest("attachment-v2", "read_attachment", 7,
+                JSON.createObjectNode().put("attachmentId", "attachment-a").put("offset", 8000).put("limit", 8000));
+
+            var result = env.tools.invoke(env.taskId, request);
+
+            assertThat(result.data()).isEqualTo(page);
+            verify(env.studioAttachments).readExtractedText(OWNER, PROJECT, "attachment-a", 8000, 8000);
+            for (String id : List.of("missing", "foreign")) {
+                when(env.studioAttachments.readExtractedText(OWNER, PROJECT, id, 0, 8000))
+                    .thenThrow(new ApiException("ENTRY_NOT_FOUND", 404, "Attachment not found"));
+                var missing = env.tools.invoke(env.taskId, new ToolRequest("attachment-" + id, "read_attachment", 7,
+                    JSON.createObjectNode().put("attachmentId", id)));
+                assertThat(missing.data().path("error").path("code").asText()).isEqualTo("ENTRY_NOT_FOUND");
+            }
+        }
+    }
+
+    @Test
+    void v1TaskRefusesAttachmentReadsAndPersistsEntryNotFoundAsToolData() throws Exception {
+        try (var env = new Harness("java-console")) {
+            ObjectNode legacyJson = (ObjectNode) JSON.readTree(env.jdbc.queryForObject(
+                "SELECT environment_json FROM agent_task WHERE id=?", String.class, env.taskId));
+            legacyJson.put("schemaVersion", 1);
+            var tools = (com.fasterxml.jackson.databind.node.ArrayNode) legacyJson.path("tools");
+            for (int index = 0; index < tools.size(); index++) {
+                if ("read_attachment".equals(tools.get(index).asText())) {
+                    tools.remove(index);
+                    break;
+                }
+            }
+            AgentProjectEnvironment legacy = AgentProjectEnvironment.fromJson(legacyJson.toString());
+            env.jdbc.update("UPDATE agent_task SET environment_json=?, environment_sha256=? WHERE id=?",
+                legacy.canonicalJson(), legacy.sha256(), env.taskId);
+            var request = new ToolRequest("attachment-v1", "read_attachment", 7,
+                JSON.createObjectNode().put("attachmentId", "attachment-a"));
+
+            var result = env.tools.invoke(env.taskId, request);
+
+            assertThat(result.data().path("error").path("code").asText()).isEqualTo("VALIDATION_ERROR");
+            verifyNoInteractions(env.studioAttachments);
         }
     }
 
@@ -1217,5 +1270,56 @@ class AgentProjectToolsTest {
             assertThat(env.jdbc.queryForObject(
                 "SELECT COUNT(*) FROM agent_tool_call WHERE task_id = ?", Long.class, env.taskId)).isZero();
         }
+    }
+
+    @Test
+    void readsPagedStudioAttachmentsOnlyForV2TasksAndHidesForeignIds() {
+        try (Harness env = new Harness()) {
+            byte[] body = "0123456789".getBytes(StandardCharsets.UTF_8);
+            String text = "0123456789";
+            env.jdbc.update("""
+                INSERT INTO assistant_attachment(id,owner_id,project_id,filename,media_type,body,extracted_text,
+                    truncated,source_team_material_id,created_at)
+                VALUES ('owned-attachment',? ,?,'notes.txt','text/plain',?,?,FALSE,NULL,?)
+                """, OWNER, PROJECT, body, text, Timestamp.from(Instant.now()));
+            env.jdbc.update("""
+                INSERT INTO assistant_attachment(id,owner_id,project_id,filename,media_type,body,extracted_text,
+                    truncated,source_team_material_id,created_at)
+                VALUES ('foreign-attachment','another-owner',?,'foreign.txt','text/plain',?,?,FALSE,NULL,?)
+                """, PROJECT, body, text, Timestamp.from(Instant.now()));
+            var studio = new com.manao.poc4.ai.studio.StudioAttachments(
+                new com.manao.poc4.ai.studio.StudioStore(env.jdbc,
+                    new DataSourceTransactionManager(env.jdbc.getDataSource())), env.jdbc);
+            env.tools.setStudioAttachments(studio);
+
+            ToolResult page = env.tools.invoke(env.taskId, attachmentRequest("read-page", "owned-attachment", 2, 4));
+            assertThat(page.data().path("attachmentId").asText()).isEqualTo("owned-attachment");
+            assertThat(page.data().path("content").asText()).isEqualTo("2345");
+            assertThat(page.data().path("totalChars").asInt()).isEqualTo(10);
+            assertThat(page.data().path("hasMore").asBoolean()).isTrue();
+
+            ToolResult missing = env.tools.invoke(env.taskId, attachmentRequest("read-missing", "missing", 0, 8));
+            assertThat(missing.data().path("error").path("code").asText()).isEqualTo("ENTRY_NOT_FOUND");
+            ToolResult foreign = env.tools.invoke(env.taskId, attachmentRequest("read-foreign", "foreign-attachment", 0, 8));
+            assertThat(foreign.data().path("error").path("code").asText()).isEqualTo("ENTRY_NOT_FOUND");
+            ToolResult invalid = env.tools.invoke(env.taskId, attachmentRequest("read-invalid", "owned-attachment", -1, 8));
+            assertThat(invalid.data().path("error").path("code").asText()).isEqualTo("VALIDATION_ERROR");
+
+            AgentProjectEnvironment current = env.tasks.environmentOf(env.taskId);
+            List<String> legacyTools = current.tools().stream().filter(name -> !"read_attachment".equals(name)).toList();
+            var legacy = new AgentProjectEnvironment(1, current.templateId(), current.language(), current.framework(),
+                current.executionKind(), current.entrypoint(), current.pythonVersion(), current.primaryPort(),
+                current.readinessPath(), current.mysql(), current.redis(), current.filePolicy(), current.buildGoals(),
+                current.dependencyGroups(), legacyTools);
+            env.jdbc.update("UPDATE agent_task SET environment_json=?, environment_sha256=? WHERE id=?",
+                legacy.canonicalJson(), legacy.sha256(), env.taskId);
+            ToolResult v1 = env.tools.invoke(env.taskId, attachmentRequest("read-v1", "owned-attachment", 0, 8));
+            assertThat(v1.data().path("error").path("code").asText()).isEqualTo("VALIDATION_ERROR");
+        }
+    }
+
+    private static ToolRequest attachmentRequest(String callId, String attachmentId, int offset, int limit) {
+        return new ToolRequest(callId, "read_attachment", 7,
+            JSON.createObjectNode().put("attachmentId", attachmentId).put("offset", offset).put("limit", limit));
     }
 }

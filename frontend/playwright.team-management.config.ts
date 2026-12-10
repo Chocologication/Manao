@@ -24,6 +24,6 @@ export default defineConfig({
     url: baseURL,
     reuseExistingServer: false,
     timeout: 90_000,
-    env: { VITE_ENABLE_MOCK_API: 'false' },
+    env: { VITE_ENABLE_MOCK_API: 'false', VITE_ENABLE_AI: 'true' },
   },
 });

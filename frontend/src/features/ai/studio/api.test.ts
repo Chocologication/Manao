@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { consumeEvents, saveModel } from './api';
+import { consumeEvents, importTeamMaterialAttachment, saveModel } from './api';
 import { HttpClient, setHttpClient } from '@/api/httpClient';
 import type { Turn } from './types';
 
@@ -16,6 +16,17 @@ it('editing a saved model omits response-only fields from strict request JSON', 
     const request = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
     expect(JSON.parse(String(request[1].body))).not.toHaveProperty('keyConfigured');
     expect(JSON.parse(String(request[1].body))).toMatchObject({ id: 'model', apiKey: '' });
+  } finally { setHttpClient(null); }
+});
+it('imports a team material through the project-scoped assistant endpoint', async () => {
+  const fetchImpl = vi.fn(async () => Response.json({ id: 'attachment', name: 'brief.pdf', mediaType: 'application/pdf', size: 42, truncated: false }));
+  setHttpClient(new HttpClient({ getAccessToken: () => null, onUnauthorized: vi.fn(), fetchImpl }));
+  try {
+    await importTeamMaterialAttachment('project / one', 'material-a');
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('/api/v1/projects/project%20%2F%20one/assistant/attachments/from-team-material');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(String(init.body))).toEqual({ materialId: 'material-a' });
   } finally { setHttpClient(null); }
 });
 describe('assistant SSE network boundaries', () => {

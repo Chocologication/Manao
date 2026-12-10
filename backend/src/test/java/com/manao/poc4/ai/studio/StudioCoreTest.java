@@ -150,6 +150,57 @@ class StudioCoreTest {
             }
         }
     }
+    @Test void taskContextListsAttachmentMetadataAndLeavesLongTextForPagedReads() {
+        try (var h = new Harness()) {
+            String extracted = "private attachment text ".repeat(160);
+            var attachment = h.attachments.upload(h.owner, h.project,
+                new Upload("research-notes.txt", "text/plain", Base64.getEncoder().encodeToString(extracted.getBytes(StandardCharsets.UTF_8))));
+            var models = mock(StudioModelStore.class);
+            when(models.resolve(h.owner, h.modelId)).thenReturn(new ModelSecret(
+                h.modelId, "https://provider.invalid/v1", "mock", "test-secret", false, true));
+            var taskService = mock(AgentTaskService.class);
+            var input = new TurnInput(h.turn, "Read the supplied document", "TASK", "REVIEW", h.modelId, "7",
+                List.of(attachment.id()), List.of());
+            try (var service = new StudioService(h.store, models, h.attachments,
+                    mock(StudioReadTools.class), mock(StudioOpenAi.class), h.proposals, taskService,
+                    mock(AgentConversationService.class), h.gate)) {
+                service.start(h.owner, h.project, h.conversation, input);
+                var submitted = org.mockito.ArgumentCaptor.forClass(AgentContracts.TaskRequest.class);
+                verify(taskService).submit(eq(h.owner), eq(h.project), submitted.capture(), eq(h.turn));
+
+                assertThat(submitted.getValue().prompt())
+                    .contains(attachment.id(), "research-notes.txt", "text/plain", "totalChars=" + extracted.length(), "read_attachment")
+                    .doesNotContain(extracted);
+            }
+        }
+    }
+    @Test void chatContextKeepsAttachmentIdsAvailableForPagedReads() throws Exception {
+        try (var h = new Harness()) {
+            String extracted = "private attachment text ".repeat(2000);
+            var attachment = h.attachments.upload(h.owner, h.project,
+                new Upload("long-notes.txt", "text/plain", Base64.getEncoder().encodeToString(extracted.getBytes(StandardCharsets.UTF_8))));
+            var models = mock(StudioModelStore.class); var transport = mock(StudioOpenAi.class);
+            when(models.resolve(h.owner, h.modelId)).thenReturn(new ModelSecret(
+                h.modelId, "https://provider.invalid/v1", "mock", "test-secret", false, true));
+            var sentMessages = new java.util.concurrent.atomic.AtomicReference<String>();
+            when(transport.complete(any(), any(), any(), any())).thenAnswer(invocation -> {
+                sentMessages.set(((com.fasterxml.jackson.databind.JsonNode) invocation.getArgument(1)).toString());
+                return new StudioOpenAi.Reply("Done.", "", List.of());
+            });
+            var input = new TurnInput(h.turn, "Summarize the attachment", "CHAT", "REVIEW", h.modelId, "7",
+                List.of(attachment.id()), List.of());
+
+            try (var service = new StudioService(h.store, models, h.attachments,
+                    new StudioReadTools(h.workspace, mock(com.manao.poc4.run.RunStore.class), mock(com.manao.poc4.log.RunLogService.class), h.attachments),
+                    transport, h.proposals, mock(AgentTaskService.class), mock(AgentConversationService.class), h.gate)) {
+                service.start(h.owner, h.project, h.conversation, input);
+                long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
+                while (sentMessages.get() == null && System.nanoTime() < deadline) Thread.sleep(10);
+            }
+
+            assertThat(sentMessages.get()).contains(attachment.id(), "read_attachment", "totalChars=" + extracted.length());
+        }
+    }
     @Test void projectCleanupCancelsAnActiveChatBeforeItsProviderCanCompleteTheTurn() throws Exception {
         try (var h = new Harness()) {
             var models = mock(StudioModelStore.class);

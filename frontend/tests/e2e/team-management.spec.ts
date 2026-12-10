@@ -16,6 +16,11 @@ const files = [
   { name: 'sample.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: undefined },
   { name: 'sample.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: undefined },
 ].map((file) => ({ ...file, buffer: file.buffer ?? Buffer.from(`Opaque team mock test bytes for ${file.name}\0\xff`, 'latin1') }));
+const sharedFile = {
+  name: 'shared-guide.pdf',
+  mimeType: 'application/pdf',
+  buffer: Buffer.from('%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n', 'ascii'),
+};
 
 function mockRequests() {
   const consumedTickets = new Set<string>();
@@ -214,7 +219,7 @@ test('team lifecycle in two Chromium sessions (Mock API and WebSocket)', async (
       return token;
     });
 
-    const { taskId, materialIds } = await test.step('Captain publishes a Python task and uploads all four file types', async () => {
+    const { taskId, materialIds, sharedMaterialId } = await test.step('Captain publishes a Python task and uploads all four file types', async () => {
       await captain.getByRole('button', { name: '发布任务', exact: true }).click();
       await captain.getByLabel('任务标题').fill(taskTitle);
       await captain.getByLabel('任务描述').fill(taskDescription);
@@ -243,8 +248,17 @@ test('team lifecycle in two Chromium sessions (Mock API and WebSocket)', async (
         materialIds.push(material.id);
         await expect(captain.getByRole('button', { name: `下载 ${file.name}`, exact: true })).toBeVisible();
       }
+      await captain.getByLabel('关联任务').selectOption('');
+      await captain.getByLabel('选择资料文件').setInputFiles(sharedFile);
+      const sharedUpload = apiResponse(captain, 'POST', `${teamApi}/materials`);
+      await captain.getByRole('button', { name: '上传资料', exact: true }).click();
+      const sharedResponse = await sharedUpload;
+      expect(sharedResponse.status()).toBe(201);
+      const sharedMaterial = await sharedResponse.json() as { id: string; teamTaskId: string | null; filename: string };
+      expect(sharedMaterial).toMatchObject({ teamTaskId: null, filename: sharedFile.name });
+      const sharedMaterialId = sharedMaterial.id;
       for (const file of files) await expectMaterialPreview(captain, file);
-      return { taskId, materialIds };
+      return { taskId, materialIds, sharedMaterialId };
     });
     const taskApi = `${teamApi}/tasks/${taskId}`;
 
@@ -263,6 +277,31 @@ test('team lifecycle in two Chromium sessions (Mock API and WebSocket)', async (
       const id = await createTeamProject(member, taskApi, 'Member Python project');
       await member.getByRole('link', { name: '打开我的团队项目', exact: true }).click();
       await expect(member).toHaveURL(new RegExp(`/projects/${id}$`));
+      await member.getByRole('tab', { name: 'AI', exact: true }).click();
+      const teamMaterialPicker = member.getByLabel('从团队资料添加');
+      await expect(teamMaterialPicker).toBeEnabled();
+      await expect(teamMaterialPicker.getByRole('option', { name: sharedFile.name, exact: true })).toBeAttached();
+      await expect(teamMaterialPicker.getByRole('option', { name: 'sample.docx', exact: true })).toBeAttached();
+      const importPath = `/api/v1/projects/${id}/assistant/attachments/from-team-material`;
+      const importAttachment = member.waitForResponse(response => response.request().method() === 'POST'
+        && new URL(response.url()).pathname === importPath, { timeout: 15_000 });
+      await teamMaterialPicker.selectOption(sharedMaterialId);
+      const importedAttachment = await importAttachment;
+      const importedAttachmentBody = await importedAttachment.json();
+      expect(importedAttachment.status(), JSON.stringify(importedAttachmentBody)).toBe(201);
+      expect(importedAttachmentBody).toMatchObject({ name: sharedFile.name });
+      await expect(member.getByRole('button', { name: `移除附件 ${sharedFile.name}`, exact: true })).toBeVisible();
+
+      const personalWorkbench = await memberContext.newPage();
+      await signIn(personalWorkbench, 'bob');
+      const personalProject = personalWorkbench.getByRole('article', { name: 'Bob Lab' });
+      await expect(personalProject).toBeVisible();
+      await personalProject.getByRole('link', { name: '进入工作台', exact: true }).click({ timeout: 10_000 });
+      await expect(personalWorkbench).toHaveURL(new RegExp(`/projects/${BOB_SEED_PROJECT_ID}$`));
+      await personalWorkbench.getByRole('tab', { name: 'AI', exact: true }).click();
+      await expect(personalWorkbench.getByLabel('从团队资料添加')).toHaveCount(0);
+      await personalWorkbench.close();
+
       await member.getByRole('button', { name: '任务要求与团队资料' }).click();
       const drawer = member.getByRole('dialog', { name: '任务要求与团队资料' });
       await expect(drawer.getByText(taskDescription, { exact: true })).toBeVisible();
@@ -331,7 +370,7 @@ test('team lifecycle in two Chromium sessions (Mock API and WebSocket)', async (
       await confirm.click();
       const response = await disband;
       expect(response.status()).toBe(202);
-      expect(await response.json()).toMatchObject({ state: 'DISBANDING', remainingProjects: 2, remainingMaterials: files.length });
+      expect(await response.json()).toMatchObject({ state: 'DISBANDING', remainingProjects: 2, remainingMaterials: files.length + 1 });
       await expect(captain.getByRole('heading', { name: '正在解散团队' })).toBeVisible();
       await expect(captain).toHaveURL(/\/teams$/);
       await expect(captain.getByRole('link', { name: teamName, exact: true })).toHaveCount(0);

@@ -153,6 +153,18 @@ public final class StudioService implements AutoCloseable {
     }
     private String context(String owner, String project, TurnInput input, List<StudioAttachments.Data> files) {
         var result = new StringBuilder(); int limit = "TASK".equals(input.mode()) ? 1800 : 24000;
+        if (!files.isEmpty()) {
+            result.append("Attachments are available through read_attachment. Use it to retrieve truncated content and read pages until hasMore is false.\n");
+            for (var file : files) {
+                String name = file.view().name();
+                if (name.length() > 32) name = name.substring(0, 31) + "…";
+                result.append("attachmentId=").append(file.view().id())
+                    .append(" name=").append(name)
+                    .append(" mediaType=").append(file.view().mediaType())
+                    .append(" totalChars=").append(file.text().length())
+                    .append(" truncated=").append(file.view().truncated()).append('\n');
+            }
+        }
         if (input.references() == null) throw StudioStore.invalid();
         for (var ref : input.references()) {
             if (ref == null) throw StudioStore.invalid();
@@ -160,7 +172,12 @@ public final class StudioService implements AutoCloseable {
                 : ref.text() == null ? "" : ref.text();
             result.append("\n[").append(ref.kind()).append(": ").append(ref.path()).append("]\n").append(StudioReadTools.bounded(text, limit));
         }
-        for (var file : files) if (!file.text().isBlank()) result.append("\n[Attachment: ").append(file.view().name()).append("]\n").append(StudioReadTools.bounded(file.text(), limit));
+        if (!"TASK".equals(input.mode())) {
+            for (var file : files) if (!file.text().isBlank()) {
+                result.append("\n[Attachment: ").append(file.view().name()).append("]\n")
+                    .append(StudioReadTools.bounded(file.text(), limit));
+            }
+        }
         return StudioReadTools.bounded(result.toString(), limit);
     }
     private String history(String owner, String project, String conversation, String current, int limit) {
