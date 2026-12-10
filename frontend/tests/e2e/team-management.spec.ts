@@ -11,11 +11,11 @@ import { getLogWindow, getRun, subscribeMockRunEvents } from '../../src/mocks/ru
 import { ALICE_SEED_PROJECT_ID, BOB_SEED_PROJECT_ID, resetMockState } from '../../src/mocks/state';
 
 const files = [
-  { name: 'sample.jpg', mimeType: 'image/jpeg' },
-  { name: 'sample.pdf', mimeType: 'application/pdf' },
-  { name: 'sample.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' },
-  { name: 'sample.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
-].map((file) => ({ ...file, buffer: Buffer.from(`Opaque team mock test bytes for ${file.name}\0\xff`, 'latin1') }));
+  { name: 'sample.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAH/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAE/AI//xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oACAEDAQE/AE//xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oACAEDAgE/AE//xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAY/Al//xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAE/IT//2Q==', 'base64') },
+  { name: 'sample.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 10 10] /Contents 4 0 R >> endobj\n4 0 obj << /Length 0 >> stream\n\nendstream endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n', 'ascii') },
+  { name: 'sample.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: undefined },
+  { name: 'sample.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: undefined },
+].map((file) => ({ ...file, buffer: file.buffer ?? Buffer.from(`Opaque team mock test bytes for ${file.name}\0\xff`, 'latin1') }));
 
 function mockRequests() {
   const consumedTickets = new Set<string>();
@@ -123,6 +123,53 @@ async function createTeamProject(page: Page, taskApi: string, name: string) {
   return (await response.json() as { id: string }).id;
 }
 
+async function expectMaterialPreview(page: Page, file: (typeof files)[number], closeWithEscape = false) {
+  await page.getByRole('button', { name: `预览 ${file.name}`, exact: true }).click();
+  const preview = page.getByRole('dialog', { name: `预览 ${file.name}`, exact: true });
+  await expect(preview).toBeVisible();
+
+  if (file.name.endsWith('.jpg')) {
+    const image = preview.getByRole('img', { name: file.name, exact: true });
+    await expect(image).toBeVisible();
+    await expect.poll(() => image.evaluate((element) => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    await expect(preview.getByText('100%', { exact: true })).toBeVisible();
+    await preview.getByRole('button', { name: '放大图片', exact: true }).click();
+    await expect(preview.getByText('125%', { exact: true })).toBeVisible();
+    await preview.getByRole('button', { name: '重置缩放', exact: true }).click();
+    await expect(preview.getByText('100%', { exact: true })).toBeVisible();
+  } else if (file.name.endsWith('.pdf')) {
+    const frame = preview.getByTitle(`PDF 预览：${file.name}`);
+    await expect(frame).toBeVisible();
+    await expect.poll(() => frame.getAttribute('src')).toMatch(/^blob:/);
+    const bounds = await frame.boundingBox();
+    expect(bounds?.height ?? 0).toBeGreaterThanOrEqual(420);
+    await expect(preview.getByRole('button', { name: /新窗口打开 PDF/ })).toBeVisible();
+    await expect(preview.getByRole('button', { name: '下载资料', exact: true })).toBeVisible();
+  } else if (file.name.endsWith('.docx')) {
+    await expect(preview.locator('p.whitespace-pre-wrap')).toHaveCount(1);
+    await expect(preview.getByRole('table')).toHaveCount(1);
+    await expect(preview.getByText('部分内容未显示', { exact: true })).toBeVisible();
+  } else {
+    const tabs = preview.getByRole('tablist', { name: '工作表', exact: true }).getByRole('tab');
+    await expect(tabs).toHaveCount(2);
+    await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
+    await expect(preview.getByRole('tabpanel').getByRole('table')).toBeVisible();
+    await expect(preview.getByRole('status').filter({ hasText: '截断' })).toBeVisible();
+    await tabs.nth(1).click();
+    await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+    await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'false');
+    await expect(preview.getByRole('tabpanel').getByRole('table')).toBeVisible();
+  }
+
+  if (closeWithEscape) {
+    await preview.press('Escape');
+    await expect(preview).toHaveCount(0);
+  } else {
+    await preview.getByRole('button', { name: '关闭预览', exact: true }).click();
+    await expect(preview).toHaveCount(0);
+  }
+}
+
 test('team lifecycle in two Chromium sessions (Mock API and WebSocket)', async ({ browser, baseURL }, info) => {
   test.skip(info.project.name !== 'team-management-mock-chromium', 'Run with playwright.team-management.config.ts');
   resetMockState();
@@ -196,6 +243,7 @@ test('team lifecycle in two Chromium sessions (Mock API and WebSocket)', async (
         materialIds.push(material.id);
         await expect(captain.getByRole('button', { name: `下载 ${file.name}`, exact: true })).toBeVisible();
       }
+      for (const file of files) await expectMaterialPreview(captain, file);
       return { taskId, materialIds };
     });
     const taskApi = `${teamApi}/tasks/${taskId}`;
@@ -205,6 +253,7 @@ test('team lifecycle in two Chromium sessions (Mock API and WebSocket)', async (
       await member.getByRole('link', { name: taskTitle, exact: true }).click();
       const materialRegion = member.getByRole('region', { name: '关联资料', exact: true });
       for (const file of files) {
+        await expectMaterialPreview(member, file);
         const downloadEvent = member.waitForEvent('download');
         await materialRegion.getByRole('button', { name: `下载 ${file.name}`, exact: true }).click();
         const download = await downloadEvent;
@@ -218,6 +267,31 @@ test('team lifecycle in two Chromium sessions (Mock API and WebSocket)', async (
       const drawer = member.getByRole('dialog', { name: '任务要求与团队资料' });
       await expect(drawer.getByText(taskDescription, { exact: true })).toBeVisible();
       await expect(drawer.getByRole('button', { name: '下载 sample.pdf', exact: true })).toBeVisible();
+      const drawerMaterialRegion = drawer.getByRole('region', { name: '关联团队资料', exact: true });
+      for (let index = 0; index < files.length; index += 1) {
+        const file = files[index]!;
+        await drawerMaterialRegion.getByRole('button', { name: `预览 ${file.name}`, exact: true }).click();
+        const preview = member.getByRole('dialog', { name: `预览 ${file.name}`, exact: true });
+        await expect(preview).toBeVisible();
+        if (file.name.endsWith('.docx') || file.name.endsWith('.xlsx')) {
+          await expect(preview.getByRole('status').filter({ hasText: /显示|截断/ })).toBeVisible();
+        } else if (file.name.endsWith('.jpg')) {
+          await expect.poll(() => preview.getByRole('img', { name: file.name }).evaluate((element) => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+        } else {
+          const frame = preview.getByTitle(`PDF 预览：${file.name}`);
+          await expect.poll(() => frame.getAttribute('src')).toMatch(/^blob:/);
+          await expect(preview.getByRole('button', { name: /新窗口打开 PDF/ })).toBeVisible();
+        }
+        if (index === files.length - 1) {
+          await preview.press('Escape');
+          await expect(preview).toHaveCount(0);
+          await expect(drawer).toBeVisible();
+        } else {
+          await preview.getByRole('button', { name: '关闭预览', exact: true }).click();
+          await expect(preview).toHaveCount(0);
+          await expect(drawer).toBeVisible();
+        }
+      }
       await drawer.getByRole('button', { name: '关闭', exact: true }).click();
       await member.getByRole('tab', { name: '运行记录', exact: true }).click();
       const runStarted = apiResponse(member, 'POST', `/api/v1/projects/${id}/runs`);

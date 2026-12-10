@@ -9,6 +9,7 @@ import {
 import { resetUnsavedDialog } from '../features/editor/unsavedChangesGuard';
 import { WorkspaceBufferRegistry } from '../features/editor/WorkspaceBufferRegistry';
 import { workspaceSessionStore } from '../features/editor/workspaceSession';
+import { revokeAllTeamMaterialObjectUrls } from '../runtime/teamMaterialObjectUrls';
 import { ConnectionRegistry } from '../runtime/ConnectionRegistry';
 import { WorkspaceResourceRegistry } from '../runtime/WorkspaceResourceRegistry';
 import { createQueryClient } from './queryClient';
@@ -83,6 +84,9 @@ function clearSessionState(previous: AuthenticatedSnapshot): void {
   });
   runCleanupStep(() => {
     resetUnsavedDialog();
+  });
+  runCleanupStep(() => {
+    revokeAllTeamMaterialObjectUrls();
   });
   runCleanupStep(() => {
     queryClient.clear();

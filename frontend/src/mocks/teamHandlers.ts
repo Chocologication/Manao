@@ -499,6 +499,32 @@ export function createTeamHandlers({ authorize, parseRuntimeFromBody }: Options)
         },
       });
     })),
+    http.get(materialPath + '/preview', route(({ teamId, user, params }) => {
+      const team = requireTeam(teamId, user.id);
+      requireActive(team);
+      const { view } = requireMaterial(team, String(params.materialId));
+      if (view.filename.toLowerCase().endsWith('.docx')) {
+        return json({
+          kind: 'DOCX',
+          blocks: [
+            { type: 'paragraph', text: `Mock preview for ${view.filename}` },
+            { type: 'table', rows: [['Mock table cell']] },
+          ],
+          truncated: true,
+        });
+      }
+      if (view.filename.toLowerCase().endsWith('.xlsx')) {
+        return json({
+          kind: 'XLSX',
+          sheets: [
+            { name: 'Sheet1', rows: [[`Mock preview for ${view.filename}`]], truncated: true },
+            { name: 'Summary', rows: [['Second worksheet']], truncated: false },
+          ],
+          truncated: false,
+        });
+      }
+      throw new MockTeamError('TEAM_MATERIAL_PREVIEW_UNSUPPORTED', 422);
+    })),
     http.delete(materialPath, route(({ teamId, user, params }) => {
       const team = requireTeam(teamId, user.id, true);
       requireActive(team);

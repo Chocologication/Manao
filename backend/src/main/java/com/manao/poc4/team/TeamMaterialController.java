@@ -1,5 +1,6 @@
 package com.manao.poc4.team;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.manao.poc4.api.ApiError;
 import com.manao.poc4.api.ApiException;
 import com.manao.poc4.config.SecurityConfig;
@@ -66,6 +67,15 @@ public final class TeamMaterialController {
             .contentType(MediaType.parseMediaType(download.mediaType()))
             .contentLength(download.body().length)
             .body(download.body());
+    }
+
+    @GetMapping("/{teamId}/materials/{materialId}/preview")
+    public ResponseEntity<JsonNode> preview(Authentication authentication, @PathVariable String teamId,
+                                            @PathVariable String materialId) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+            .header("X-Content-Type-Options", "nosniff")
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(materials.preview(authentication.getName(), teamId, materialId));
     }
 
     @DeleteMapping("/{teamId}/materials/{materialId}")

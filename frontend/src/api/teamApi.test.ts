@@ -122,6 +122,36 @@ it('downloads the authenticated blob using the response filename and revokes its
   expect(revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:material');
 });
 
+it('loads and strictly parses the DOCX/XLSX structured preview response', async () => {
+  const payload = { kind: 'DOCX', blocks: [{ type: 'paragraph', text: 'Welcome' }], truncated: false };
+  const fetchImpl = installFetch(Response.json(payload, { headers: { 'Cache-Control': 'no-store' } }));
+  const signal = new AbortController().signal;
+
+  await expect(api.getTeamMaterialPreview('team/one', 'material/one', signal)).resolves.toEqual(payload);
+
+  expect(fetchImpl).toHaveBeenCalledExactlyOnceWith(
+    '/api/v1/teams/team%2Fone/materials/material%2Fone/preview',
+    expect.objectContaining({ method: 'GET', signal }),
+  );
+  expect(new Headers(fetchImpl.mock.calls[0]?.[1]?.headers).get('Authorization')).toBe('Bearer member-token');
+});
+
+it('fetches a preview blob with current-session guarding and a fallback filename', async () => {
+  const fetchImpl = installFetch(new Response('pdf bytes', {
+    headers: { 'Content-Disposition': 'attachment; filename="guide.pdf"' },
+  }));
+  const signal = new AbortController().signal;
+
+  await expect(api.fetchTeamMaterialBlob('team-1', 'material-1', 'fallback.pdf', signal))
+    .resolves.toMatchObject({ filename: 'guide.pdf', blob: expect.any(Blob) });
+
+  expect(fetchImpl).toHaveBeenCalledExactlyOnceWith(
+    '/api/v1/teams/team-1/materials/material-1/download',
+    expect.objectContaining({ method: 'GET', signal }),
+  );
+  expect(new Headers(fetchImpl.mock.calls[0]?.[1]?.headers).get('Authorization')).toBe('Bearer member-token');
+});
+
 it('loads a captain run history page with an encoded cursor', async () => {
   const page = { items: [], nextCursor: 'next' };
   const fetchImpl = installFetch(Response.json(page));

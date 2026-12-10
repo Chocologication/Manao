@@ -19,6 +19,7 @@ const errorMessages: Partial<Record<ApiErrorCode, string>> = {
   TEAM_TASK_NOT_FOUND: '该任务已不可用。',
   TEAM_MATERIAL_NOT_FOUND: '该资料已不可用。',
   TEAM_MATERIAL_UNSUPPORTED: '文件格式不受支持，或内容与扩展名不符。',
+  TEAM_MATERIAL_PREVIEW_UNSUPPORTED: '此资料格式暂不支持预览。',
   TEAM_MATERIAL_TOO_LARGE: '单份资料不能超过 8 MiB。',
   TEAM_MATERIAL_QUOTA_EXCEEDED: '团队资料已达到存储配额。',
   TEAM_MATERIAL_PARSE_FAILED: '无法读取文件内容，请检查文件是否完整。',

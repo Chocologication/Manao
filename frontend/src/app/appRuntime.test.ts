@@ -27,6 +27,7 @@ import { parseProjectDirectoryPath, parseProjectRelativePath } from '../features
 import { RunLogStore } from '../features/logs/RunLogStore';
 import { RunLogTransport } from '../features/logs/RunLogTransport';
 import { RunLogView } from '../components/runs/RunLogView';
+import { createTeamMaterialObjectUrl } from '../runtime/teamMaterialObjectUrls';
 import { TerminalAuditView } from '../components/terminal/TerminalAuditView';
 import { projectKeys } from '../features/projects/projectQueries';
 import { disposeAllProjectModels, toProjectModelUri } from '../lib/projectMonacoModels';
@@ -1388,6 +1389,21 @@ describe('appRuntime unified session termination', () => {
     expect(unauthorizedState.reason).toBe('unauthorized');
     expect(withoutReason(expiredState)).toEqual(withoutReason(logoutState));
     expect(withoutReason(unauthorizedState)).toEqual(withoutReason(logoutState));
+  });
+
+  it('revokes active team material preview URLs when the authenticated session ends', () => {
+    const createObjectURL = vi.fn(() => 'blob:team-material');
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal('URL', Object.assign(class extends URL {}, { createObjectURL, revokeObjectURL }));
+    authenticateFabricated('material-preview-token', FAR_FUTURE);
+    createTeamMaterialObjectUrl(new Blob(['preview']));
+
+    try {
+      logout();
+      expect(revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:team-material');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('does not repeat cleanup when logout is called again after termination', async () => {

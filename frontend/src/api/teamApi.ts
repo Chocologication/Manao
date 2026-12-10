@@ -20,6 +20,8 @@ import {
   type TeamDetail,
   type TeamInvitationView,
   type TeamMaterialValidationCode,
+  parseTeamMaterialStructuredPreview,
+  type TeamMaterialStructuredPreview,
   type TeamMaterialView,
   type TeamMemberProjectView,
   type TeamSummary,
@@ -28,7 +30,7 @@ import {
   type UpdateTeamRequest,
   type UpdateTeamTaskRequest,
 } from '../contracts/team';
-import { getHttpClient } from './httpClient';
+import { getHttpClient, type BlobResponse } from './httpClient';
 
 const TEAMS_URL = '/api/v1/teams';
 const MY_INVITATIONS_URL = '/api/v1/team-invitations';
@@ -159,6 +161,28 @@ export async function uploadTeamMaterial(
     body.append('teamTaskId', teamTaskId);
   }
   return getHttpClient().request(`${teamUrl(teamId)}/materials`, { method: 'POST', body, signal });
+}
+
+export async function getTeamMaterialPreview(
+  teamId: string,
+  materialId: string,
+  signal?: AbortSignal,
+): Promise<TeamMaterialStructuredPreview> {
+  const payload = await getHttpClient().request<unknown>(`${materialUrl(teamId, materialId)}/preview`, { signal });
+  return parseTeamMaterialStructuredPreview(payload);
+}
+
+export function fetchTeamMaterialBlob(
+  teamId: string,
+  materialId: string,
+  fallbackName: string,
+  signal?: AbortSignal,
+): Promise<BlobResponse> {
+  return getHttpClient().requestBlob(`${materialUrl(teamId, materialId)}/download`, {
+    fallbackName,
+    signal,
+    requireCurrentSession: true,
+  });
 }
 
 export async function downloadTeamMaterial(

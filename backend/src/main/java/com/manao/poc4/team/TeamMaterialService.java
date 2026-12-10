@@ -2,6 +2,9 @@ package com.manao.poc4.team;
 
 import static com.manao.poc4.team.DocumentParserSupport.error;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.manao.poc4.api.ApiException;
 import com.manao.poc4.team.JdbcTeamStore.TeamRow;
 import com.manao.poc4.team.TeamContracts.TeamMaterialView;
 import java.io.IOException;
@@ -19,6 +22,7 @@ import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 public final class TeamMaterialService {
+    private static final ObjectMapper JSON = new ObjectMapper();
     private static final String MATERIAL_VIEWS = """
         SELECT id, team_id, team_task_id, uploaded_by, filename, media_type, size_bytes, sha256,
                extracted_truncated, preview_json IS NOT NULL AS preview_available, created_at
@@ -122,6 +126,39 @@ public final class TeamMaterialService {
         });
     }
 
+    public JsonNode preview(String userId, String teamId, String materialId) {
+        return teams.inTransaction(() -> {
+            TeamRow team = teams.lockTeam(teamId).orElseThrow(() -> error("TEAM_NOT_FOUND", 404));
+            requireMember(userId, Optional.of(team), false);
+            var rows = jdbc.query("""
+                SELECT filename, preview_json
+                FROM team_material
+                WHERE team_id = ? AND id = ?
+                """, (row, index) -> new MaterialPreview(row.getString("filename"), row.getString("preview_json")),
+                teamId, materialId);
+            if (rows.isEmpty()) {
+                throw error("TEAM_MATERIAL_NOT_FOUND", 404);
+            }
+            MaterialPreview material = rows.get(0);
+            String filename = material.filename().toLowerCase(java.util.Locale.ROOT);
+            boolean structured = filename.endsWith(".docx") || filename.endsWith(".xlsx");
+            if (!structured || material.previewJson() == null || material.previewJson().isBlank()) {
+                throw error("TEAM_MATERIAL_PREVIEW_UNSUPPORTED", 422);
+            }
+            try {
+                JsonNode preview = JSON.readTree(material.previewJson());
+                if (preview == null || !preview.isObject()) {
+                    throw error("TEAM_MATERIAL_PARSE_FAILED", 422);
+                }
+                return preview;
+            } catch (ApiException exception) {
+                throw exception;
+            } catch (Exception exception) {
+                throw error("TEAM_MATERIAL_PARSE_FAILED", 422);
+            }
+        });
+    }
+
     public void delete(String captainId, String teamId, String materialId) {
         teams.inTransaction(() -> {
             requireMember(captainId, teams.lockTeam(teamId), true);
@@ -204,4 +241,6 @@ public final class TeamMaterialService {
     public record DownloadedMaterial(String filename, String mediaType, byte[] body) {}
 
     private record Quota(long files, long bytes) {}
+
+    private record MaterialPreview(String filename, String previewJson) {}
 }

@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Download, FileText, Upload } from 'lucide-react';
 import { deleteTeamMaterial, downloadTeamMaterial, uploadTeamMaterial } from '@/api/teamApi';
@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { validateTeamMaterialFile, type TeamMaterialView, type TeamTaskView } from '@/contracts/team';
 import { teamKeys } from './teamQueries';
 import { teamErrorMessage, teamField, teamTextControl } from './teamPresentation';
+import { TeamMaterialPreviewDialog } from './TeamMaterialPreviewDialog';
 
 export function TeamMaterials({ teamId, materials, canManage = false, taskId, tasks }: {
   teamId: string;
@@ -21,6 +22,14 @@ export function TeamMaterials({ teamId, materials, canManage = false, taskId, ta
   const [file, setFile] = useState<File | null>(null);
   const [selectedTaskId, setSelectedTaskId] = useState('');
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [previewMaterial, setPreviewMaterial] = useState<TeamMaterialView | null>(null);
+  const closePreview = useCallback(() => setPreviewMaterial(null), []);
+
+  useEffect(() => {
+    if (previewMaterial !== null && !materials.some((material) => material.id === previewMaterial.id)) {
+      setPreviewMaterial(null);
+    }
+  }, [materials, previewMaterial]);
 
   function refreshMaterials() {
     void client.invalidateQueries({ queryKey: teamKeys.materials(teamId) });
@@ -107,6 +116,10 @@ export function TeamMaterials({ teamId, materials, canManage = false, taskId, ta
                 <p className="text-xs text-muted-foreground">{Math.ceil(material.sizeBytes / 1024).toLocaleString()} KiB</p>
               </div>
               <div className="flex flex-wrap gap-2">
+                {(/\.(jpe?g|pdf)$/i.test(material.filename) || material.previewAvailable) && (
+                  <Button variant="outline" size="sm" aria-label={`预览 ${material.filename}`}
+                    onClick={() => setPreviewMaterial(material)}>预览</Button>
+                )}
                 <Button variant="outline" size="sm" aria-label={`下载 ${material.filename}`}
                   disabled={download.isPending} onClick={() => download.mutate(material)}>
                   <Download />{download.isPending && download.variables?.id === material.id ? '正在下载…' : '下载'}
@@ -119,6 +132,9 @@ export function TeamMaterials({ teamId, materials, canManage = false, taskId, ta
             </li>
           ))}
         </ul>
+      )}
+      {previewMaterial !== null && materials.some((material) => material.id === previewMaterial.id) && (
+        <TeamMaterialPreviewDialog teamId={teamId} material={previewMaterial} onClose={closePreview} />
       )}
     </div>
   );
