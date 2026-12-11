@@ -1,6 +1,6 @@
 # 团队功能验收记录
 
-Issue #16 分支为 `Chocologication/issue-16`，本地验收起始于 2026-12-09，Phase 1 真实集群发布与全栈验收完成于 2026-12-09 至 2026-12-10，Phase 2 本地实现与局部自动化验证完成于 2026-12-10。交付覆盖 Phase 1（Task 1–8，D-1 至 D-7 决策基线；D-1 建团数、单团成员数与单团项目数默认上限均为 5，每人每任务限 1 个团队项目）以及 Phase 2（Task 9–10 / Req #5，四格式站内预览与 AI Studio 团队资料导入、`read_attachment`、`V24` 与 `pi-worker` v2 契约）。当前结论：Phase 1 的**本地实现、局部自动化验证、云端 V23 迁移、真实集群发布与双账号全栈浏览器 E2E 均为 `PASS`**；Phase 2（M4/M5）的**本地实现、局部自动化验证、生产构建与 Mock 双会话浏览器闭环均为 `PASS`**；**Phase 2 真实集群部署（`backend` + `frontend` + `pi-worker` 镜像发布与 `manao_poc4_6b` 线上 `V24` 迁移）、Phase 2 真实集群双账号验收（在线预览 + Studio 导入 + 真实 LLM `read_attachment` 调用）、`<50ms` 延迟/并发压测与用户人工验收仍为 `NOT_RUN`**。决策和任务拆分见[团队功能设计](../specs/2026-12-09-team-management-design.md)和[实施计划](../plans/2026-12-09-team-management.md)。
+Issue #16 分支为 `Chocologication/issue-16`，本地验收起始于 2026-12-09，Phase 1 真实集群发布与全栈验收完成于 2026-12-09 至 2026-12-10，Phase 2 本地实现与局部自动化验证完成于 2026-12-10。交付覆盖 Phase 1（Task 1–8，D-1 至 D-7 决策基线；D-1 建团数、单团成员数与单团项目数默认上限均为 5，每人每任务限 1 个团队项目）以及 Phase 2（Task 9–10 / Req #5，四格式站内预览与 AI Studio 团队资料导入、`read_attachment`、`V24` 与 `pi-worker` v2 契约）。当前结论：Phase 1 的**本地实现、局部自动化验证、云端 V23 迁移、真实集群发布与双账号全栈浏览器 E2E 均为 `PASS`**；Phase 2（M4/M5）的**本地实现、局部自动化验证、生产构建与 Mock 双会话浏览器闭环均为 `PASS`**；2026-12-11 已发布 Phase 2 三镜像并完成线上 `V24`。真实 Chromium 双账号的四格式预览、Studio 团队资料导入、D-6、账号切换、真实 LLM `read_attachment` 与解散级联清理均为 `PASS`。本地 `.xlsx` 上传实际返回 `200`，验收要求 `201`，该项及 Phase 2 整体验收为 `FAILED`。真实 FastAPI Run 达到 `RUNNING`。公网 `30141 /health/ready` 返回 `200`（`PASS`）。队长只读运行监控、日志与跨账号访问隔离为 `PASS`。`<50ms` 延迟/并发压测与用户人工验收仍为 `NOT_RUN`。决策和任务拆分见[团队功能设计](../specs/2026-12-09-team-management-design.md)和[实施计划](../plans/2026-12-09-team-management.md)。
 
 ## 源码与已执行验证
 
@@ -91,6 +91,34 @@ pnpm --dir frontend exec playwright test -c playwright.team-management.config.ts
    - **独立 MySQL 核验（`manao_poc4_6b`）**：6 张 `team*` 表及测试团队项目对应的 `project`、`workspace_operation`、`run`、`run_log_chunk`、`log_ticket`、`project_storage_binding` 均为 **`0`** 行；测试 `run_share` 记录 `revoked_at IS NOT NULL` 且 `description`、`log_text`、`run_snapshot_json` 均为 `NULL`；双方个人项目均为 `READY`。
 7. **验收后恢复**：删除 2 个临时个人项目（均 `204` 收敛至 `404`）并清理全部本地临时脚本与凭据文件；复查 `manao-stage6b` 仅保留 `backend`、`frontend`、`manao-pi-worker`、`mysql-0`（全 `1/1 Running`）、基础 Service 与 `data-mysql-0` PVC，MySQL 恢复为 `project=0`、`team=0`、`run=0`、`app_user=6`、`flyway_schema_history=23/23`。
 
+## Phase 2 真实集群发布与双账号验收（2026-12-11）
+
+### 镜像滚动与数据库迁移
+
+- 源码 `85fb2c860f26445ce26be3f59d776718313d1c52`。[GitHub Actions Run 48722322316](https://github.com/Chocologication/Manao/actions/runs/48722322316) 的准备任务和三个 `linux/amd64` 镜像构建推送任务全部成功。
+
+| Deployment | 上线镜像 | 发版前镜像 |
+| --- | --- | --- |
+| `manao-pi-worker` | `chocologic/manao_images_repository@sha256:4fd2df38b92c550568f691b408dfd6bc3cc32c28457b3fef95b627e4aacb3e40` | `chocologic/manao_images_repository@sha256:84ff2ed7b916fb32df96a4f78d80ef9b99de6187ad9048c546e891f19f605997` |
+| `backend` | `chocologic/manao_images_repository@sha256:04356343c88c7571c425e9347ca9ce0a7afb01f6f5c24918a6d7e8029852cca2` | `chocologic/manao_images_repository@sha256:f609d25a659cee0bf80c0c8fb18df8ab6098532ef890a432174129aac01a9def` |
+| `frontend` | `chocologic/manao_images_repository@sha256:5fe0413d5f8fef77ee833bccdc1363bf5f020919509e73169ac34b94a48f2f89` | `chocologic/manao_images_repository@sha256:f80c9e62b8bd318e72b022b6d2c6fddc43ab654eddffae79c0a244dd5d2a4ca8` |
+
+- 备份 `manao_poc4_6b` 共 56,262 字节。将备份导入 `manao_v24_dryrun_tmp` 后执行 `V24__studio_team_material_attachments.sql`，确认 `source_team_material_id VARCHAR(64) NULL`、`ix_assistant_attachment_source_material` 和该列无外键，随后删除干跑库。
+- 用 `kubectl set image` 依次更新 `manao-pi-worker`、`backend`、`frontend`，每步等待 `1/1 Ready`。后端 `/actuator/health/readiness` 返回 `UP`。线上 Flyway 24 条迁移全部成功，`V24 success=1`。后端 39 项 `env` JSON SHA-256 前后一致（`4cc91f0fc96ab978cb603d821b21a85fe7b8fadc646bf19f54b85ed654c70de1`）。公网首页 `GET /` 返回 `200`，worker 鉴权状态接口返回 `200`。
+
+### 真实 Chromium 与独立核验
+
+通过公开 HTTP 入口使用 Chromium `151.0.7922.34` 两个隔离会话，结合实际 HTTP、Kubernetes 和只读 MySQL 核验。浏览器未启用 MSW。
+
+1. **个人、团队与锁定任务**。双方各创建一个 `python-console` 个人项目并达到 `READY`。队长建团、队员接受邀请成为 `MEMBER`。任务绑定 `python-fastapi-web`，传错模板返回 `409 TEAM_TEMPLATE_LOCKED`，队员 UI 创建团队项目并达到 `READY`，NodePort 为 `30141`。
+2. **四格式预览（Req #5a）**。团队详情及 `TeamTaskDrawer` 分别通过 JPG、PDF、DOCX、XLSX 四项。JPG 实测宽度 480 像素，缩放和重置生效。PDF `blob:` iframe 两处均实测 735px，新窗口打开与下载均通过，下载 SHA-256 与原文件一致。DOCX 渲染段落与表格，XLSX 两个工作表可切换。DOCX/XLSX 预览接口返回 `200` 结构和 `no-store`、`nosniff`。JPG/PDF 请求结构化接口返回 `422 TEAM_MATERIAL_PREVIEW_UNSUPPORTED`，非成员返回 `404`。
+3. **Studio（Req #5b）**。个人工作台的资料选择器和加载文案各为 0。团队选择器同时列出全团共享和本任务资料，排除其他任务。队员导入共享 XLSX、任务 DOCX 和 JPG 共三次，均以仅含 `materialId` 的 JSON 请求写入草稿，HTTP `201`，三条数据库行均记录 `source_team_material_id`。未知字段返回 `422`，个人项目、跨团队及其他所有者调用均为 `404`。
+4. **本地 XLSX 状态码**。浏览器上传产生可见草稿附件，MySQL `extracted_text` 非空。`POST /api/v1/projects/{projectId}/assistant/attachments` 的实际状态码为 `200`，验收要求 `201`，记 `FAILED`。当前 `StudioController.upload` 直接返回 `Attachment`；团队资料导入使用独立接口并显式返回 `201`。
+5. **D-6 与账号隔离**。团队保持 `ACTIVE` 时队长删共享资料返回 `204`，原资料下载转为 `404`；已导入附件行保留，队员下载仍返回 `200`，字节一致。预览关闭时校验 ObjectURL 撤销。同一 Chromium 上下文切换账号后，队长读队员附件返回 `404`，队员重登读回 `200`，复测期间 `TypeError` 为 0。
+6. **真实 LLM 与 v2 环境**。队长账号有一个工具可用模型，队员未配置模型。用队长的团队项目向真实模型通过 Studio 提交带已导入 DOCX 的 `TASK`，结果 `COMPLETED`。MySQL `agent_task.environment_json` 为 `schemaVersion=2` 且包含 `read_attachment`，`agent_tool_call` 有一次 `COMPLETED` 的 `read_attachment`。队员账号的真实 LLM 调用为 `NOT_RUN`。
+7. **Phase 1 回归与 Req #8**。真实 FastAPI Run 达到 `RUNNING`。公网 `30141 /health/ready` 返回 `200`（`PASS`）。队长只读运行监控、日志与跨账号访问隔离为 `PASS`。通过浏览器解散含正在运行项目和已导入附件的团队，HTTP `202 → 404`；附件下载为 `404`。独立核对关联 Pod、Job、Service、PVC、PV 均为 0，六张团队表及对应 `project`、`workspace_operation`、`assistant_attachment` 等归零。解散后双方个人项目仍为 `READY`。
+8. **现场恢复**。经应用 API 清理验收创建的个人项目并核对集群资源，运行库 `project=0`、`team=0`、`assistant_attachment=0`、`app_user=6`、Flyway `24/24`。`backend`、`frontend`、`manao-pi-worker` 和 `mysql-0` 均为 `1/1 Running`，平台 MySQL PVC 保持 `Bound`。
+
 ## 验收矩阵
 
 | 验收项 | 证据范围 | 状态 |
@@ -107,7 +135,10 @@ pnpm --dir frontend exec playwright test -c playwright.team-management.config.ts
 | 真实后端与前端全栈双账号浏览器 E2E（Phase 1） | `http://1.12.245.235:30080` 双隔离 Chromium 会话（无 MSW）串联真实 HTTP/WS/K8s/MySQL 全流程闭合 | `PASS` |
 | Phase 2：资料四格式站内预览（Task 9 / Req #5，本地实现与自动化验证） | 提交 `13e3783`；Maven 4 套件 14/14、前端单测、生产构建、`test:boundary` 36/36 与 Mock 双会话 E2E 覆盖 JPG/PDF/DOCX/XLSX 预览及工作台抽屉，0 新增依赖 | `PASS` |
 | Phase 2：Studio 团队资料导入、`read_attachment` 与 `pi-worker` v2（Task 10 / Req #5，本地实现与自动化验证） | 提交 `531d4ba`；Maven 12 套件 141/141（含 `AccountSchemaTest`、`V24`、HTTP 严苛 JSON 契约与 CHAT/TASK `read_attachment`）、`pi-worker` 306 通过/1 跳过 + 构建、前端 2,027 项 + `test:boundary` 36/36 + 构建 + Mock 双会话 E2E 1/1，0 新增依赖 | `PASS` |
-| Phase 2 真实集群部署（`backend` + `frontend` + `pi-worker` 镜像与 `manao_poc4_6b` 线上 `V24` 迁移） | 尚未构建/发布 Phase 2 镜像，尚未在 `manao_poc4_6b` 执行线上 `V24` 迁移 | `NOT_RUN` |
-| Phase 2 真实集群双账号验收（在线预览 + Studio 导入 + 真实 LLM `read_attachment` 调用） | 本地自动化与 Mock E2E 不替代真实云端联调；尚未执行真实集群双账号预览、Studio 导入与真实 LLM `read_attachment` 验收 | `NOT_RUN` |
+| Phase 2 真实集群部署与 V24 | [GitHub Actions Run 48722322316](https://github.com/Chocologication/Manao/actions/runs/48722322316)，三镜像滚动、后端 readiness、Flyway `24/24` 及公网首页 | `PASS` |
+| Phase 2 四格式预览、Studio 团队资料导入、D-6、会话隔离与级联清理 | 真实双账号 Chromium、HTTP、K8s、MySQL | `PASS` |
+| Phase 2 真实 LLM `read_attachment` 与 v2 | 队长团队项目 `TASK COMPLETED`，`schemaVersion=2`，工具调用完成 1 次；队员无模型 | `PASS`（队员 `NOT_RUN`） |
+| Phase 2 Studio 本地 XLSX 上传状态码 | UI 附件和提取文本已验证，实际 `200`，验收要求 `201` | `FAILED` |
+| Phase 2 真实集群整体 | 本地 XLSX 上传 HTTP 状态码不符合验收要求 | `FAILED` |
 | `<50ms` 延迟与并发压测 | 定向回归含并发场景，延迟目标和压力负载尚无实测 | `NOT_RUN` |
 | 用户人工验收 | 尚无用户人工验收记录 | `NOT_RUN` |
