@@ -1,0 +1,74 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { getFileContent, getFileMetadata } from '@/api/fileApi';
+import { VisualTask } from './VisualTask';
+import type { PreviewElementSelection } from './elementSelection';
+
+vi.mock('@/api/fileApi', () => ({
+  getFileContent: vi.fn(),
+  getFileMetadata: vi.fn(),
+}));
+
+afterEach(cleanup);
+beforeEach(() => {
+  vi.mocked(getFileMetadata).mockResolvedValue({
+    path: 'src/index.html', name: 'index.html', sizeBytes: 180,
+    mediaType: 'text/html', encoding: 'UTF-8', language: 'html',
+    renderMode: 'MONACO_TEXT', blockReason: null,
+  } as never);
+  vi.mocked(getFileContent).mockResolvedValue({
+    path: 'src/index.html', workspaceRevision: 'rev-1',
+    content: '<!doctype html><html><head><style>button{color:#315fae}</style></head><body><main><button id="start">开始学习</button></main></body></html>',
+  } as never);
+});
+
+const selection: PreviewElementSelection = {
+  type: 'manao:element-selection', version: 1, sessionId: '0123456789abcdef0123456789abcdef',
+  tag: 'button', selector: 'button#start', pathname: '/', text: '开始学习',
+};
+
+describe('VisualTask static preview', () => {
+  it('reads saved HTML, selects an element, and prepares a version-bound review target', async () => {
+    const onPrepare = vi.fn(() => null);
+    render(<VisualTask projectId="prj-alice-web" revision="rev-1" runtimeTemplate="node-javascript-web"
+      activePath={null} disabled={false} onPrepare={onPrepare} />);
+    const open = screen.getByRole('button', { name: '点选网页中的元素' });
+    expect(open).toBeEnabled();
+    fireEvent.click(open);
+
+    const frame = await screen.findByTitle('独立来源的项目预览') as HTMLIFrameElement;
+    await waitFor(() => expect(getFileContent).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText('静态预览')).toBeInTheDocument();
+    expect(frame.srcdoc).toContain('id="start"');
+    expect(frame.srcdoc).toContain('button{color:#315fae}');
+    expect(frame).toHaveAttribute('sandbox', 'allow-scripts');
+
+    const start = screen.getByRole('button', { name: '开始选取' });
+    const post = vi.spyOn(frame.contentWindow!, 'postMessage');
+    fireEvent.click(start);
+    const message = post.mock.calls.at(-1)?.[0] as { sessionId: string };
+    act(() => window.dispatchEvent(new MessageEvent('message', {
+      source: frame.contentWindow, origin: 'null', data: { ...selection, sessionId: message.sessionId },
+    })));
+
+    await waitFor(() => expect(onPrepare).toHaveBeenCalledTimes(1));
+    expect(onPrepare).toHaveBeenCalledWith(expect.objectContaining({
+      revision: 'rev-1', path: 'src/index.html', label: '开始学习',
+      context: expect.stringContaining('选择器：button#start'),
+    }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('rejects stale file content and exposes retry without preparing a target', async () => {
+    vi.mocked(getFileContent).mockResolvedValueOnce({
+      path: 'src/index.html', workspaceRevision: 'rev-older', content: '<button>old</button>',
+    } as never);
+    const onPrepare = vi.fn(() => null);
+    render(<VisualTask projectId="prj-alice-web" revision="rev-1" runtimeTemplate="node-javascript-web"
+      activePath={null} disabled={false} onPrepare={onPrepare} />);
+    fireEvent.click(screen.getByRole('button', { name: '点选网页中的元素' }));
+    expect(await screen.findByText(/版本已变化/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '重试' })).toBeEnabled();
+    expect(onPrepare).not.toHaveBeenCalled();
+  });
+});

@@ -50,6 +50,19 @@ class WorkspaceTemplateTest {
     }
 
     @Test
+    void nodeJavascriptWebTemplateIncludesRunnablePageAndOptInPickerBridge() {
+        Map<String, String> files = new WorkspaceTemplate().files(spec("node-javascript-web", false, false));
+        assertThat(files).containsKeys("src/index.html", "src/element-picker.js", "src/element-picker.test.js");
+        assertThat(files.get("src/index.html"))
+            .contains("<button id=\"start\" type=\"button\" style=\"background:#315fae\">开始学习</button>");
+        assertThat(files.get("src/element-picker.js"))
+            .contains("event.source !== windowRef.parent")
+            .contains("event.origin !== event.data.parentOrigin")
+            .contains("event.data.active");
+        assertThat(files.get("src/element-picker.test.js")).contains("starts only after opt in");
+    }
+
+    @Test
     void webTemplateDirectoriesAreParentFirstForEverySelection() {
         WorkspaceTemplate template = new WorkspaceTemplate();
         for (boolean mysql : new boolean[] {false, true}) {

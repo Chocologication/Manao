@@ -20,6 +20,11 @@ describe('Node.js runtime contract', () => {
       expect(getWorkspaceRevision(id)).toBeTruthy();
       expect(getMockFile(id, 'package.json')?.textContent).toBe(NODE_TEMPLATE_FILES[id]['package.json']);
       expect(getMockFile(id, 'package.json')?.language).toBe('json');
+      if (id === 'node-javascript-web') {
+        expect(NODE_TEMPLATE_FILES[id]['src/index.html']).toContain('<button id="start"');
+        expect(getMockFile(id, 'src/index.html')?.textContent).toContain('开始学习');
+        expect(NODE_TEMPLATE_FILES[id]['src/element-picker.js']).toContain('event.origin !== event.data.parentOrigin');
+      }
       const extension = id.includes('typescript') ? 'ts' : 'js';
       expect(getMockFile(id, `src/main.${extension}`)?.language).toBe(id.includes('typescript') ? 'typescript' : 'javascript');
       expect(listDirectoryEntries(id, '')?.some(file => file.path === 'src')).toBe(true);

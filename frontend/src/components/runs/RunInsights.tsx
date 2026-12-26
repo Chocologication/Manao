@@ -6,7 +6,24 @@ import { InlineAlert } from '@/components/feedback/InlineAlert';
 import { dependencyStateLabels, runStateLabels } from '@/components/ui/labPresentation';
 import { RUNTIME_TEMPLATE_META, type ProjectSummary } from '@/contracts/project';
 import type { RunSummary } from '@/contracts/run';
+import type { ProjectRelativePath } from '@/contracts/file';
 import { flattenRunHistoryPages, useRunHistoryQuery } from '@/features/runs/runQueries';
+import { PreviewSelectionPanel } from '@/features/preview/PreviewSelectionPanel';
+import type { PreviewElementContext } from '@/features/preview/elementSelection';
+import { ProjectStructurePanel } from '@/features/project-structure/ProjectStructurePanel';
+
+function trustedEndpoint(endpointUrl: string | null | undefined): { url: string | null; origin: string | null } {
+  if (!endpointUrl) return { url: null, origin: null };
+  try {
+    const endpoint = new URL(endpointUrl);
+    if (!['http:', 'https:'].includes(endpoint.protocol) || endpoint.username || endpoint.password) {
+      return { url: null, origin: null };
+    }
+    return { url: endpointUrl, origin: endpoint.origin };
+  } catch {
+    return { url: null, origin: null };
+  }
+}
 
 function duration(run: RunSummary): string {
   if (run.startedAt === null) return '尚未开始';
@@ -28,6 +45,8 @@ export const RunInsights = forwardRef<HTMLElement, {
   onOpenRuns: () => void;
   onClose: () => void;
   compactViewport: boolean;
+  onPreviewElement?: (context: PreviewElementContext) => void;
+  onOpenProjectFile?: (path: ProjectRelativePath) => void;
 }>(function RunInsights({
   project,
   activeRun,
@@ -37,6 +56,8 @@ export const RunInsights = forwardRef<HTMLElement, {
   onOpenRuns,
   onClose,
   compactViewport,
+  onPreviewElement,
+  onOpenProjectFile,
 }, ref) {
   const history = useRunHistoryQuery(project.id);
   const latestHistoryRun = useMemo(
@@ -44,6 +65,10 @@ export const RunInsights = forwardRef<HTMLElement, {
     [history.data],
   );
   const run = activeRun ?? latestHistoryRun;
+  const previewEndpoint = project.endpointState === 'ASSIGNED'
+    ? project.endpoints?.find((endpoint) => endpoint.url !== null) ?? null
+    : null;
+  const trustedPreview = trustedEndpoint(previewEndpoint?.url);
   const templateId = project.runtime?.templateId ?? 'java-console';
   const hasEvidence = run !== null && run.lastLogSeq !== null;
   const projectStateLabel = { READY: '已就绪', CREATING: '正在创建', FAILED: '项目异常', DELETING: '正在删除' }[project.state];
@@ -56,6 +81,7 @@ export const RunInsights = forwardRef<HTMLElement, {
         <h2>运行概况</h2>
         <span className="lab-insight-source">基于当前项目与运行记录</span>
         <Button type="button" variant="ghost" size="sm" className="lab-overview-link" render={<Link to={`/projects/${encodeURIComponent(project.id)}/overview`} />}><LayoutDashboard aria-hidden="true" />项目概览</Button>
+        <ProjectStructurePanel projectId={project.id} disabled={project.state !== 'READY'} onOpenFile={onOpenProjectFile} />
       </header>
       <section>
         <h3>运行环境与权限</h3>
@@ -113,6 +139,15 @@ export const RunInsights = forwardRef<HTMLElement, {
         </ol>
         <p>以下是项目和最近一次运行的状态摘要。</p>
       </section>
+      {run?.state === 'RUNNING' && trustedPreview.url && trustedPreview.origin && onPreviewElement ? (
+        <PreviewSelectionPanel
+          projectId={project.id}
+          runId={run.id}
+          endpointUrl={trustedPreview.url}
+          trustedPreviewOrigin={trustedPreview.origin}
+          onSelection={onPreviewElement}
+        />
+      ) : null}
       {project.endpoints?.length ? (
         <section>
           <h3>应用访问地址</h3>

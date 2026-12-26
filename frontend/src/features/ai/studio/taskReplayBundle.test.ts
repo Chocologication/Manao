@@ -1,0 +1,95 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { getFileContent, listDirectory } from '@/api/fileApi';
+import { createTaskReplayBundle, collectTaskReplaySources, parseTaskReplayBundle, taskReplayFilename } from './taskReplayBundle';
+import type { Turn, Validation } from './types';
+
+vi.mock('@/api/fileApi', () => ({ getFileContent: vi.fn(), listDirectory: vi.fn() }));
+
+const makeTurn = (overrides: Partial<Turn> = {}): Turn => ({
+  id: 'task-123', conversationId: 'conv-1', version: 2, mode: 'TASK', applyPolicy: 'AUTO', modelId: 'model',
+  prompt: 'private prompt with TOKEN=verysecret', reply: 'private model output', state: 'COMPLETED',
+  expectedRevision: 'rev-1', createdAt: '2026-12-25T00:00:00.000Z', attachmentIds: [], references: [], tools: [], files: [],
+  task: { taskId: 'task-123', state: 'COMPLETED', workspaceRevision: 'rev-1', writesLocked: false, progress: [], changedPaths: ['src/index.html'], summary: 'May include secret token=hidden', failureCode: null },
+  ...overrides,
+});
+
+const tree = (directory: string, entries: { path: string; kind: 'file' | 'directory'; name: string; sizeBytes: number | null }[]) => ({
+  directory, entries: entries.map(entry => ({ ...entry, hidden: false, hasChildren: entry.kind === 'directory' })),
+  workspaceRevision: 'rev-1',
+});
+
+beforeEach(() => vi.resetAllMocks());
+
+describe('taskReplayBundle', () => {
+  it('exports compact redacted evidence without prompts, replies, or arbitrary errors', () => {
+    const turn = makeTurn({ error: 'Bearer abcdefghijklmnop\nsafe detail' });
+    const bundle = createTaskReplayBundle({
+      projectId: 'project-123', turn, runtimeTemplate: 'node-javascript-web', exportedAt: '2026-12-25T00:00:00.000Z',
+      build: { goal: 'test', exitCode: 0, testReports: [{ testClass: 'AppTest', tests: 3, failures: 0, errors: 0, skipped: 0 }] } as Validation,
+    });
+    expect(bundle.summary).not.toContain('private prompt');
+    expect(JSON.stringify(bundle)).not.toContain('private model output');
+    expect(JSON.stringify(bundle)).not.toContain('abcdefghijklmnop');
+    expect(bundle.runtimeLabel).toContain('Node.js 24');
+    expect(taskReplayFilename(bundle)).toBe('manao-task-task-123.json');
+  });
+
+  it('rejects unsafe import paths and bounds source files', () => {
+    const bundle = createTaskReplayBundle({ projectId: 'project-123', turn: makeTurn() });
+    expect(() => parseTaskReplayBundle({ ...bundle, changedPaths: ['../secrets.txt'] })).toThrow();
+    expect(() => parseTaskReplayBundle({ ...bundle, changedPaths: ['src/index.html', 'src/index.html'] })).toThrow(/paths/i);
+    expect(() => parseTaskReplayBundle({
+      ...bundle, sourceFiles: [{ path: 'src/index.html', content: 'x'.repeat(140 * 1024), redacted: false }],
+    })).toThrow();
+  });
+
+  it('imports bounded Node web template source while rejecting paths outside its allowlist', () => {
+    const bundle = createTaskReplayBundle({
+      projectId: 'project-123', turn: makeTurn(), runtimeTemplate: 'node-javascript-web',
+    });
+    const parsed = parseTaskReplayBundle({
+      ...bundle,
+      sourceFiles: [
+        { path: 'package.json', content: '{"scripts":{"start":"node src/app.js"}}', redacted: false },
+        { path: 'src/index.html', content: '<button id="start">Start</button>', redacted: false },
+        { path: 'src/app.js', content: 'export const greet = () => "Hello";', redacted: false },
+      ],
+      skippedSourceFiles: 0,
+    });
+    expect(parsed.sourceFiles?.map(file => file.path)).toEqual(['package.json', 'src/index.html', 'src/app.js']);
+    expect(() => parseTaskReplayBundle({
+      ...bundle,
+      sourceFiles: [{ path: 'README.md', content: 'outside the Node source allowlist', redacted: false }],
+    })).toThrow(/source file/i);
+  });
+
+  it('reads source files only when every response matches the task revision and redacts credential lines', async () => {
+    vi.mocked(listDirectory)
+      .mockResolvedValueOnce(tree('', [{ path: 'src', kind: 'directory', name: 'src', sizeBytes: null }]) as never)
+      .mockResolvedValueOnce(tree('src', [
+        { path: 'src/index.html', kind: 'file', name: 'index.html', sizeBytes: 40 },
+        { path: 'src/app.js', kind: 'file', name: 'app.js', sizeBytes: 30 },
+      ]) as never)
+      .mockResolvedValueOnce(tree('', [{ path: 'src', kind: 'directory', name: 'src', sizeBytes: null }]) as never);
+    vi.mocked(getFileContent)
+      .mockResolvedValueOnce({ path: 'src/index.html', content: '<h1>safe</h1>\nAPI_KEY=topsecret\n<p>visible</p>', workspaceRevision: 'rev-1' } as never)
+      .mockResolvedValueOnce({ path: 'src/app.js', content: 'export const ok = true;', workspaceRevision: 'rev-1' } as never);
+    const result = await collectTaskReplaySources({
+      projectId: 'project-123', revision: 'rev-1', runtimeTemplate: 'node-javascript-web', changedPaths: [],
+    });
+    expect(result.files.map(file => file.path)).toEqual(['src/index.html', 'src/app.js']);
+    expect(result.files[0]?.content).not.toContain('topsecret');
+    expect(result.files[0]?.redacted).toBe(true);
+    expect(listDirectory).toHaveBeenCalledTimes(3);
+  });
+
+  it('stops source collection when a directory revision changes', async () => {
+    vi.mocked(listDirectory)
+      .mockResolvedValueOnce(tree('', [{ path: 'src', kind: 'directory', name: 'src', sizeBytes: null }]) as never)
+      .mockResolvedValueOnce({ ...tree('src', []), workspaceRevision: 'rev-2' } as never);
+    await expect(collectTaskReplaySources({
+      projectId: 'project-123', revision: 'rev-1', runtimeTemplate: 'node-typescript-web', changedPaths: [],
+    })).rejects.toThrow(/version|Workspace/i);
+    expect(getFileContent).not.toHaveBeenCalled();
+  });
+});

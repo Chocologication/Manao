@@ -1,0 +1,115 @@
+import { describe, expect, it } from 'vitest';
+import { buildStructureGraph, type ProjectSource } from './structureGraph';
+
+const sources = (...files: ProjectSource[]) => buildStructureGraph(files);
+
+describe('buildStructureGraph', () => {
+  it('resolves common relative import and export paths and finds cycles', () => {
+    const graph = sources(
+      { path: 'src/a.ts', content: "import { b } from './b'; export * from './folder';" },
+      { path: 'src/b.tsx', content: "export { a } from './a';" },
+      { path: 'src/folder/index.ts', content: 'export const value = 1;' },
+    );
+
+    expect(graph.edges).toEqual([
+      { from: 'src/a.ts', specifier: './b', kind: 'relative', targetPath: 'src/b.tsx' },
+      { from: 'src/a.ts', specifier: './folder', kind: 'relative', targetPath: 'src/folder/index.ts' },
+      { from: 'src/b.tsx', specifier: './a', kind: 'relative', targetPath: 'src/a.ts' },
+    ]);
+    expect(graph.cycles).toEqual([['src/a.ts', 'src/b.tsx']]);
+  });
+
+  it('labels aliases, packages, and unresolved relative imports without guessing targets', () => {
+    const graph = sources({
+      path: 'src/main.ts',
+      content: "import local from './missing'; import app from '@/app'; import React from 'react';",
+    });
+
+    expect(graph.edges.map((edge) => edge.kind)).toEqual([
+      'unresolved-relative',
+      'alias',
+      'package',
+    ]);
+    expect(graph.edges.every((edge) => edge.targetPath === null)).toBe(true);
+  });
+
+  it('marks dynamic imports and resolves only literal paths', () => {
+    const graph = sources(
+      { path: 'src/main.ts', content: "import('./lazy'); import(pathFromUser);" },
+      { path: 'src/lazy.ts', content: 'export const ready = true;' },
+    );
+
+    expect(graph.edges).toEqual([
+      { from: 'src/main.ts', specifier: './lazy', kind: 'relative', targetPath: 'src/lazy.ts' },
+    ]);
+    expect(graph.dynamicImportFiles).toEqual(['src/main.ts']);
+  });
+
+  it('does not resolve paths escaping the project and rejects unsafe source paths', () => {
+    const graph = sources(
+      { path: 'src/main.ts', content: "import x from '../../../outside';" },
+      { path: '../outside.ts', content: 'export {};' },
+      { path: '/root.ts', content: 'export {};' },
+      { path: 'C:/root.ts', content: 'export {};' },
+      { path: 'src\\bad.ts', content: 'export {};' },
+      { path: 'src/child/entry.ts', content: "import x from '../main';" },
+    );
+
+    expect(graph.rejectedPaths).toBe(4);
+    expect(graph.edges.find((edge) => edge.specifier === '../../../outside')).toMatchObject({
+      kind: 'unresolved-relative',
+      targetPath: null,
+    });
+    expect(graph.edges.find((edge) => edge.specifier === '../main')).toMatchObject({
+      kind: 'relative',
+      targetPath: 'src/main.ts',
+    });
+  });
+
+  it('enforces source-count and UTF-8 byte limits', () => {
+    const graph = buildStructureGraph([
+      { path: 'src/a.ts', content: '界' },
+      { path: 'src/b.ts', content: 'ok' },
+      { path: 'src/c.ts', content: 'export {};' },
+      { path: 'README.md', content: 'outside source scope' },
+    ], { maxFiles: 2, maxBytes: 6 });
+
+    expect(graph.files).toEqual(['src/a.ts', 'src/b.ts']);
+    expect(graph.analyzedBytes).toBe(5);
+    expect(graph.omittedFiles).toBe(1);
+  });
+
+  it('enforces file-count and byte limits independently', () => {
+    const byCount = buildStructureGraph([
+      { path: 'src/a.ts', content: 'a' },
+      { path: 'src/b.ts', content: 'b' },
+      { path: 'src/c.ts', content: 'c' },
+    ], { maxFiles: 2, maxBytes: 100 });
+    const byBytes = buildStructureGraph([
+      { path: 'src/a.ts', content: '界' },
+      { path: 'src/b.ts', content: 'ab' },
+      { path: 'src/c.ts', content: 'x' },
+    ], { maxFiles: 10, maxBytes: 5 });
+
+    expect(byCount.files).toHaveLength(2);
+    expect(byCount.omittedFiles).toBe(1);
+    expect(byBytes.analyzedBytes).toBe(5);
+    expect(byBytes.omittedFiles).toBe(1);
+  });
+
+  it('recognizes self-cycles and leaves unrelated files out of cycle groups', () => {
+    const graph = sources(
+      { path: 'src/self.ts', content: "import './self';" },
+      { path: 'src/isolated.ts', content: 'export {};' },
+    );
+    expect(graph.cycles).toEqual([['src/self.ts']]);
+  });
+
+  it('bounds dependency extraction for a source file with an excessive import list', () => {
+    const imports = Array.from({ length: 230 }, (_, index) => "import './module-" + index + "';").join('\n');
+    const graph = sources({ path: 'src/main.ts', content: imports });
+
+    expect(graph.edges).toHaveLength(200);
+    expect(graph.omittedEdges).toBe(30);
+  });
+});

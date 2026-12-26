@@ -6,6 +6,7 @@ import { useWorkspaceSession } from '@/features/editor/workspaceSession';
 import { useQueryClient } from '@tanstack/react-query';
 import { projectKeys } from '@/features/projects/projectQueries';
 import { ValidationResult } from './ToolProgress';
+import type { TaskEvidence } from './taskEvidence';
 import { createUuid } from '@/lib/uuid';
 
 function ReviewFile({ file, decisions, review, finalized, editable, onChoose }: {
@@ -48,7 +49,7 @@ function ReviewFile({ file, decisions, review, finalized, editable, onChoose }: 
   </div>;
 }
 
-export function ReviewChanges({ userId, projectId, turn, blocked, onUpdate, onBusy }: { userId: string; projectId: string; turn: Turn; blocked: boolean; onUpdate(turn: Turn): void; onBusy(pending: boolean, confirmed?: boolean): void }) {
+export function ReviewChanges({ userId, projectId, turn, blocked, evidence, onUpdate, onBusy }: { userId: string; projectId: string; turn: Turn; blocked: boolean; evidence: TaskEvidence | null; onUpdate(turn: Turn): void; onBusy(pending: boolean, confirmed?: boolean): void }) {
   const key = `manao.studio.review.${userId}.${projectId}.${turn.id}`;
   const client = useQueryClient();
   const [decisions, setDecisions] = useState<Record<string, boolean>>(() => { try { const value: unknown = JSON.parse(sessionStorage.getItem(key) ?? '{}'); return value && typeof value === 'object' && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).filter(([, choice]) => typeof choice === 'boolean')) : {}; } catch { return {}; } });
@@ -59,6 +60,9 @@ export function ReviewChanges({ userId, projectId, turn, blocked, onUpdate, onBu
   const reviewedFiles = turn.files.filter(file => file.hunks.every(hunk => typeof decisions[hunk.id] === 'boolean')).length;
   const review = turn.applyPolicy === 'REVIEW'; const application = turn.application;
   const finalized = ['COMPLETED', 'VALIDATION_FAILED', 'REJECTED'].includes(application?.state ?? '');
+  const receipt = new Set(Array.isArray(application?.hunkIds) ? application.hunkIds : []);
+  const choices = !finalized ? decisions : evidence?.incomplete ? {}
+    : Object.fromEntries(hunks.map(h => [h.id, application?.state !== 'REJECTED' && receipt.has(h.id)]));
   const editable = review && !finalized && !turn.task?.writesLocked && !pending && !application?.requestId;
   const choose = (next: Record<string, boolean>) => { setDecisions(next); try { sessionStorage.setItem(key, JSON.stringify(next)); } catch { /* Optional review preference. */ } };
   // File-level choices use the same hunk IDs, preserving partial review and application recovery.
@@ -83,14 +87,23 @@ export function ReviewChanges({ userId, projectId, turn, blocked, onUpdate, onBu
       if (!confirmed) void client.invalidateQueries({ queryKey: projectKeys.detail(projectId) });
     }
   };
+  const undecided = reviewed < hunks.length;
+  const instruction = pending ? '' : application?.requestId ? '上次操作的结果还不确定，请先核对。'
+    : undecided ? '点文件名查看改动，再选“接受”或“拒绝”。'
+    : selected.length ? '确认后会保存选中的改动，并自动检查。' : '确认后保留原文件。';
+  const action = pending ? '正在处理…' : application?.requestId ? '检查并继续'
+    : selected.length || undecided ? '确认修改' : '确认拒绝修改';
   return <section className="studio-changes" aria-label={review ? '代码审阅' : '代码变更'}>
-    <header><GitCompareArrows size={16} /><strong>{review ? '代码审阅' : '代码变更'}</strong><span>{turn.files.length} 个文件</span></header>
-    {review && !finalized && <div className="studio-review-toolbar"><span>已审阅 {reviewedFiles}/{turn.files.length} 个文件</span><button disabled={!editable} onClick={() => chooseHunks(hunks.map(hunk => hunk.id), true)}>全部接受</button><button disabled={!editable} onClick={() => chooseHunks(hunks.map(hunk => hunk.id), false)}>全部拒绝</button></div>}
-    {turn.files.map(file => <ReviewFile key={file.path} file={file} decisions={decisions} review={review} finalized={finalized} editable={editable} onChoose={chooseHunks} />)}
-    {review && !finalized && <div className="studio-apply"><p>{application?.requestId ? '上次应用结果尚未确认，请检查后继续。' : '审阅并选择代码变更，应用后自动执行验证。'}</p><button className="studio-primary" disabled={pending || blocked || !!turn.task?.writesLocked || !application?.requestId && reviewed < hunks.length} onClick={() => { void apply(); }}>{pending ? <LoaderCircle size={14} className="studio-spin" /> : <Check size={14} />}{pending ? '正在应用并验证…' : application?.requestId ? '检查并继续应用' : selected.length || reviewed < hunks.length ? '应用所选变更' : '确认全部拒绝'}</button></div>}
+    {(turn.files.length > 1 || finalized || !review) && <header><GitCompareArrows size={16} /><strong>{review ? '代码审阅' : '代码变更'}</strong><span>{turn.files.length} 个文件</span></header>}
+    {review && !finalized && turn.files.length > 1 && <div className="studio-review-toolbar"><span>已审阅 {reviewedFiles}/{turn.files.length} 个文件</span><button disabled={!editable} onClick={() => chooseHunks(hunks.map(hunk => hunk.id), true)}>全部接受</button><button disabled={!editable} onClick={() => chooseHunks(hunks.map(hunk => hunk.id), false)}>全部拒绝</button></div>}
+    {turn.files.map(file => <ReviewFile key={file.path} file={file} decisions={choices} review={review} finalized={finalized} editable={editable} onChoose={chooseHunks} />)}
+    {review && !finalized && <div className="studio-apply">
+      {instruction && <p>{instruction}</p>}
+      <button className="studio-primary" disabled={pending || blocked || !!turn.task?.writesLocked || !application?.requestId && undecided} onClick={() => { void apply(); }}>
+        {pending ? <LoaderCircle size={14} className="studio-spin" /> : <Check size={14} />}{action}
+      </button>
+    </div>}
     {error && <p className="studio-error" role="alert">{error}</p>}
-    {application?.state === 'REJECTED' && <p className="studio-muted">已拒绝全部修改，项目文件未改动。</p>}
-    {application?.validation && <ValidationResult title="应用后验证" data={application.validation} />}
-    {application?.state === 'COMPLETED' && <p className="studio-success"><Check size={14} />变更已应用 · 验证通过</p>}
+    {application?.validation && <ValidationResult title="应用后验证" data={application.validation} scope={evidence ?? { revision: null, workspace: null }} />}
   </section>;
 }

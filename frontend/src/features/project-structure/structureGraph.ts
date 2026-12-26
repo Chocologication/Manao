@@ -1,0 +1,235 @@
+import { parseProjectRelativePath } from '../files/pathPolicy';
+
+export type ProjectSource = {
+  path: string;
+  content: string;
+};
+
+export type StructureEdgeKind = 'relative' | 'unresolved-relative' | 'alias' | 'package';
+
+export type StructureEdge = {
+  from: string;
+  specifier: string;
+  kind: StructureEdgeKind;
+  targetPath: string | null;
+};
+
+export type StructureGraph = {
+  files: string[];
+  edges: StructureEdge[];
+  cycles: string[][];
+  analyzedBytes: number;
+  omittedFiles: number;
+  rejectedPaths: number;
+  dynamicImportFiles: string[];
+  omittedEdges: number;
+};
+
+export type StructureGraphLimits = {
+  maxFiles?: number;
+  maxBytes?: number;
+};
+
+const SOURCE_PATH_PATTERN = /\.(?:[cm]?[jt]sx?)$/i;
+const DEFAULT_MAX_FILES = 100;
+const DEFAULT_MAX_BYTES = 1024 * 1024;
+const MAX_STATIC_SPECIFIERS_PER_FILE = 200;
+const MAX_TOTAL_EDGES = 3000;
+
+const IMPORT_FROM_PATTERN = /\b(?:import|export)\s+(?:type\s+)?(?:[^'";]*?\s+from\s+)?(['"])([^'"]+)\1/g;
+const DYNAMIC_IMPORT_PATTERN = /\bimport\s*\(\s*(['"])([^'"]+)\1\s*\)/g;
+const ANY_DYNAMIC_IMPORT_PATTERN = /\bimport\s*\(/g;
+
+function safeProjectPath(path: string): string | null {
+  try {
+    return parseProjectRelativePath(path);
+  } catch {
+    return null;
+  }
+}
+
+function parentPath(path: string): string {
+  const index = path.lastIndexOf('/');
+  return index < 0 ? '' : path.slice(0, index);
+}
+
+function normalizeRelativeSpecifier(from: string, specifier: string): string | null {
+  if (!specifier.startsWith('.') || specifier.includes('\\') || specifier.includes('\0')) {
+    return null;
+  }
+  const segments = parentPath(from) === '' ? [] : parentPath(from).split('/');
+  for (const part of specifier.split('/')) {
+    if (part === '' || part === '.') continue;
+    if (part === '..') {
+      if (segments.length === 0) return null;
+      segments.pop();
+      continue;
+    }
+    segments.push(part);
+  }
+  if (segments.length === 0) return null;
+  return segments.join('/');
+}
+
+function resolveRelative(from: string, specifier: string, knownPaths: Set<string>): string | null {
+  const base = normalizeRelativeSpecifier(from, specifier);
+  if (base === null) return null;
+  const candidates = /\.[cm]?[jt]sx?$/i.test(base)
+    ? [base]
+    : [
+        base,
+        ...['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs'].map((ext) => base + ext),
+        ...['index.ts', 'index.tsx', 'index.mts', 'index.cts', 'index.js', 'index.jsx'].map(
+          (name) => base + '/' + name,
+        ),
+      ];
+  return candidates.find((candidate) => knownPaths.has(candidate)) ?? null;
+}
+
+function importedSpecifiers(
+  content: string,
+): { specifiers: string[]; hasDynamicImport: boolean; omittedSpecifiers: number } {
+  const specifiers = new Set<string>();
+  let omittedSpecifiers = 0;
+  for (const pattern of [IMPORT_FROM_PATTERN, DYNAMIC_IMPORT_PATTERN]) {
+    pattern.lastIndex = 0;
+    for (let match = pattern.exec(content); match !== null; match = pattern.exec(content)) {
+      const specifier = match[2];
+      if (specifier === undefined || specifiers.has(specifier)) continue;
+      if (specifiers.size >= MAX_STATIC_SPECIFIERS_PER_FILE) omittedSpecifiers += 1;
+      else specifiers.add(specifier);
+    }
+  }
+  ANY_DYNAMIC_IMPORT_PATTERN.lastIndex = 0;
+  const dynamicCount = [...content.matchAll(ANY_DYNAMIC_IMPORT_PATTERN)].length;
+  return {
+    specifiers: [...specifiers],
+    hasDynamicImport: dynamicCount > 0,
+    omittedSpecifiers,
+  };
+}
+
+function findCycles(files: string[], edges: StructureEdge[]): string[][] {
+  const adjacency = new Map<string, string[]>();
+  for (const path of files) adjacency.set(path, []);
+  for (const edge of edges) {
+    if (edge.kind === 'relative' && edge.targetPath !== null) {
+      adjacency.get(edge.from)?.push(edge.targetPath);
+    }
+  }
+
+  let nextIndex = 0;
+  const indices = new Map<string, number>();
+  const lowLinks = new Map<string, number>();
+  const stack: string[] = [];
+  const onStack = new Set<string>();
+  const cycles: string[][] = [];
+  const visit = (path: string) => {
+    const index = nextIndex++;
+    indices.set(path, index);
+    lowLinks.set(path, index);
+    stack.push(path);
+    onStack.add(path);
+
+    for (const target of adjacency.get(path) ?? []) {
+      if (!indices.has(target)) {
+        visit(target);
+        lowLinks.set(path, Math.min(lowLinks.get(path)!, lowLinks.get(target)!));
+      } else if (onStack.has(target)) {
+        lowLinks.set(path, Math.min(lowLinks.get(path)!, indices.get(target)!));
+      }
+    }
+
+    if (lowLinks.get(path) !== indices.get(path)) return;
+    const component: string[] = [];
+    let member: string;
+    do {
+      member = stack.pop()!;
+      onStack.delete(member);
+      component.push(member);
+    } while (member !== path);
+    const selfCycle = component.length === 1 && (adjacency.get(path) ?? []).includes(path);
+    if (component.length > 1 || selfCycle) cycles.push(component.sort());
+  };
+
+  for (const path of files) {
+    if (!indices.has(path)) visit(path);
+  }
+  return cycles.sort((left, right) => left[0]!.localeCompare(right[0]!));
+}
+
+export function buildStructureGraph(
+  input: readonly ProjectSource[],
+  limits: StructureGraphLimits = {},
+): StructureGraph {
+  const maxFiles = Math.max(0, Math.floor(limits.maxFiles ?? DEFAULT_MAX_FILES));
+  const maxBytes = Math.max(0, Math.floor(limits.maxBytes ?? DEFAULT_MAX_BYTES));
+  const accepted = new Map<string, string>();
+  let analyzedBytes = 0;
+  let omittedFiles = 0;
+  let rejectedPaths = 0;
+
+  for (const source of input) {
+    const path = safeProjectPath(source.path);
+    if (path === null) {
+      rejectedPaths += 1;
+      continue;
+    }
+    if (!SOURCE_PATH_PATTERN.test(path) || accepted.has(path)) continue;
+    if (accepted.size >= maxFiles) {
+      omittedFiles += 1;
+      continue;
+    }
+    const bytes = new TextEncoder().encode(source.content).byteLength;
+    if (bytes > maxBytes - analyzedBytes) {
+      omittedFiles += 1;
+      continue;
+    }
+    accepted.set(path, source.content);
+    analyzedBytes += bytes;
+  }
+
+  const files = [...accepted.keys()].sort();
+  const knownPaths = new Set(files);
+  const edges: StructureEdge[] = [];
+  const dynamicImportFiles: string[] = [];
+  let omittedEdges = 0;
+
+  for (const [from, content] of accepted) {
+    const parsed = importedSpecifiers(content);
+    omittedEdges += parsed.omittedSpecifiers;
+    if (parsed.hasDynamicImport) dynamicImportFiles.push(from);
+    for (const specifier of parsed.specifiers) {
+      if (edges.length >= MAX_TOTAL_EDGES) {
+        omittedEdges += 1;
+        continue;
+      }
+      if (specifier.startsWith('.')) {
+        const targetPath = resolveRelative(from, specifier, knownPaths);
+        edges.push({
+          from,
+          specifier,
+          kind: targetPath === null ? 'unresolved-relative' : 'relative',
+          targetPath,
+        });
+      } else {
+        const kind =
+          specifier.startsWith('@/') || specifier.startsWith('~/') || specifier.startsWith('#')
+            ? 'alias'
+            : 'package';
+        edges.push({ from, specifier, kind, targetPath: null });
+      }
+    }
+  }
+
+  return {
+    files,
+    edges,
+    cycles: findCycles(files, edges),
+    analyzedBytes,
+    omittedFiles,
+    rejectedPaths,
+    dynamicImportFiles: dynamicImportFiles.sort(),
+    omittedEdges,
+  };
+}

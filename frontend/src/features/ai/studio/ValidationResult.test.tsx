@@ -37,6 +37,18 @@ describe('Studio validation evidence', () => {
     expect(screen.queryByText('通过', { exact: true })).toBeNull();
   });
 
+  it.each([
+    [{ revision: '7', workspace: '8' }, '验证版本已过期'],
+    [{ revision: '8', workspace: '8' }, '验证版本已过期'],
+    [{ revision: '7', workspace: null }, '验证版本缺失'],
+    [{ revision: '7', workspace: '7', incomplete: true }, '应用回执不完整'],
+    [{ revision: '7', workspace: '7', applicationState: 'VALIDATION_FAILED' }, '应用后验证未通过'],
+  ] as const)('does not mark a past or unconfirmed result green for %o', (scope, message) => {
+    const view = render(<ValidationResult title="应用后验证" data={{ ...pytest, language: 'python', verificationStatus: 'PASS', checkKind: 'pytest' }} scope={scope} />);
+    expect(view.container.querySelector('.studio-validation')).not.toHaveClass('is-pass');
+    expect(screen.getByText(message)).toBeVisible();
+  });
+
   it('keeps syntax-only success distinct from a test pass', () => {
     show({ ...pytest, goal: 'compile', checkKind: 'syntax', filesChecked: 2, testSummary: null });
     expect(screen.getByText('语法检查通过', { exact: true })).toBeVisible();
@@ -54,8 +66,16 @@ describe('Studio validation evidence', () => {
     expect(screen.getByText('清理尚未确认', { exact: true })).toBeVisible();
   });
 
-  it('preserves legacy Java and Node results without requiring new Python fields', () => {
+  it('requires a test report before marking Java or Node test commands as passed', () => {
     const view = show({ goal: 'test', exitCode: 0, cleanupConfirmed: true });
+    expect(screen.getByText('验证证据不完整', { exact: true })).toBeVisible();
+    expect(view.container.querySelector('.studio-validation')).not.toHaveClass('is-pass');
+  });
+
+  it('accepts a complete legacy test report with executed tests', () => {
+    const view = show({ goal: 'test', exitCode: 0, cleanupConfirmed: true, testReports: [
+      { testClass: 'AppTest', tests: 2, failures: 0, errors: 0, skipped: 0 },
+    ] });
     expect(screen.getByText('通过', { exact: true })).toBeVisible();
     expect(view.container.querySelector('.studio-validation')).toHaveClass('is-pass');
   });

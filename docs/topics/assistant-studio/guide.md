@@ -45,7 +45,16 @@ pnpm test:boundary
 
 界面使用常见产品术语，必要时补充操作说明：项目状态展示“已就绪”“项目异常”，统计项“异常 / 删除中”包含 FAILED 和 DELETING，悬浮说明统计范围；右侧面板使用“运行概况”，执行记录使用“运行日志”。项目概览、命令面板、偏好设置及登录介绍采用相同名称。
 
-任务模式保留“审阅后应用 / 自动应用”。审阅模式说明“先生成变更方案，经审阅后应用到项目文件”；提交按钮为“应用所选变更”。验证结果分为“应用前验证”和“应用后验证”：前者在临时副本中执行，后者在变更写入项目后执行，二者不能互相替代。空运行记录中的“打开运行面板”只切换面板，不直接启动运行。
+任务模式可选择“审阅后应用”或“自动应用”。审阅时，点文件名查看改动，选择“接受”或“拒绝”，再点“确认修改”或“确认拒绝修改”。涉及多个文件时可批量选择。“应用前验证”在临时副本中执行，“应用后验证”检查写入项目的文件。要判断当前项目是否通过测试，请看应用后的结果。
+
+## 任务成果与实训
+
+在团队项目中，从“任务要求与团队资料”查看要求，或在 AI 对话中导入团队资料。导入期间会暂停发送。个人项目沿用原有的附件入口。
+
+- **任务成果**先用一句话说明文件是否已修改、检查结果如何。点“查看详情”可查原始回复、代码差异、执行过程和验证记录。审阅模式按服务器确认写入的代码块统计，自动应用按任务记录的路径统计。全部拒绝后没有运行入口。
+- **人工验收（可选）**默认收起。展开后可核对最多四个文件和两个测试类。自动测试和人工判断分别记录。报告版本、任务结果版本与当前工作区版本一致后，才能确认当前结果。观察和截图仅保留在当前标签页，按用户、项目、任务和版本隔离。每张 PNG、JPEG 或 WebP 截图上限 1 MiB。
+- **继续修复此项**将文字证据追加到输入框，检查后手动发送。**运行项目**打开运行面板，需另行确认启动。
+- **理解自测**和**针对练习**根据本次任务、文件和验证记录生成本地复盘提示，不调用额外模型，不自动评分。
 
 ## 本地演示
 
@@ -57,5 +66,26 @@ pnpm dev:mock --host 127.0.0.1 --port 4183 --strictPort
 ```
 
 打开 <http://127.0.0.1:4183/>，使用 mock 账号 `alice` / `demo-pass` 登录后进入项目列表，点击项目的“进入工作台”，再选择 **AI** 标签。可以体验流式聊天、主区域/右侧面板切换、任务执行、同文件逐块审阅，以及模型设置和附件入口。刷新页面会重置 mock 数据；此入口使用模拟响应，不会调用真实模型。
+
+网页点选演示使用独立的 Web Mock 项目，避免改变 Java 示例。在 `frontend` 目录运行：
+
+```powershell
+$env:VITE_ENABLE_AI = 'true'
+$env:VITE_MANAO_WEB_DEMO = 'true'
+pnpm dev:mock --host 127.0.0.1 --port 4184 --strictPort
+```
+
+打开 <http://127.0.0.1:4184/projects/prj-alice-web>。登录后依次选择 **AI**、**点选网页**、**开始选取**，点击“开始学习”，输入“把这个按钮改成绿色”，发送后接受 `src/index.html` 的差异并确认修改。修改前文件不会变化，修改后可在“任务成果”中导出脱敏复现包并逐文件回退。此演示使用 Mock 响应，仅支持这个按钮的改色流程。
+
+使用本机安装的 Microsoft Edge 运行浏览器回归测试，可在 `frontend` 目录执行以下命令。团队用例沿用原有 project 名称，实际浏览器由 `channel: 'msedge'` 指定。
+
+```powershell
+$env:MANAO_EDGE_SUITE = 'studio'
+pnpm exec playwright test --config playwright.edge.config.ts --output test-results/edge-studio
+$env:MANAO_EDGE_SUITE = 'team'
+pnpm exec playwright test --config playwright.edge.config.ts --output test-results/edge-team
+$env:MANAO_EDGE_SUITE = 'web'
+pnpm exec playwright test --config playwright.edge.config.ts --output test-results/edge-web
+```
 
 实现与测试结论见[2026-11-03 本地验收记录](evidence/2026-11-03.md)、[2026-11-04 中文化验收记录](evidence/2026-11-04.md)、[2026-11-05 兼容性检查](evidence/2026-11-05-compatibility.md)及[2026-11-06 GitHub 反馈修复](evidence/2026-11-06-review.md)。

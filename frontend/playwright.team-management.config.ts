@@ -15,7 +15,7 @@ export default defineConfig({
   use: {
     baseURL,
     viewport: { width: 1440, height: 980 },
-    reducedMotion: 'reduce',
+    contextOptions: { reducedMotion: 'reduce' },
     trace: 'retain-on-failure',
   },
   projects: [{ name: 'team-management-mock-chromium', use: devices['Desktop Chrome'] }],

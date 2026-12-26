@@ -6,7 +6,9 @@ const fixtures = {};
 for (const id of templateIds) {
   const extension = id.includes('typescript') ? 'ts' : 'js';
   const paths = ['package.json', 'pnpm-lock.yaml', '.npmrc', '.gitignore', 'README.md',
-    ...(extension === 'ts' ? ['tsconfig.json'] : []), ...['app', 'app.test', 'main'].map(name => `src/${name}.${extension}`)];
+    ...(extension === 'ts' ? ['tsconfig.json'] : []),
+    ...(id === 'node-javascript-web' ? ['src/index.html', 'src/element-picker.js', 'src/element-picker.test.js'] : []),
+    ...['app', 'app.test', 'main'].map(name => `src/${name}.${extension}`)];
   fixtures[id] = Object.fromEntries(paths.map(path => [path, readFileSync(new URL(`../../backend/src/main/resources/workspace-template-${id}/${path}`, import.meta.url), 'utf8')]));
 }
 const outputs = {
