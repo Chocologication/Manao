@@ -107,7 +107,17 @@ export type HttpRequestOptions = {
 export type BlobRequestOptions = {
   method?: string;
   auth?: boolean;
+  accept?: string;
   fallbackName?: string;
+  signal?: AbortSignal;
+  requireCurrentSession?: boolean;
+  rejectEmpty?: boolean;
+};
+
+export type BinaryRequestOptions = {
+  method?: string;
+  auth?: boolean;
+  accept?: string;
   signal?: AbortSignal;
   requireCurrentSession?: boolean;
 };
@@ -179,17 +189,23 @@ export class HttpClient {
       throw new DOMException('Session ended', 'AbortError');
     }
     const headers = new Headers();
-    headers.set('Accept', 'application/octet-stream');
+    headers.set('Accept', options.accept ?? 'application/octet-stream');
     const response = await this.send(url, {
       method: options.method ?? 'GET',
       headers,
       auth: options.auth,
       signal: options.signal,
     });
+    if (response.status === 204) {
+      throw new Error('Unexpected empty binary response');
+    }
     const blob = await response.blob();
     options.signal?.throwIfAborted();
     if (options.requireCurrentSession && this.getAccessToken() !== sessionToken) {
       throw new DOMException('Session ended', 'AbortError');
+    }
+    if (options.rejectEmpty && blob.size === 0) {
+      throw new Error('Unexpected empty binary response');
     }
     return {
       blob,
@@ -198,6 +214,33 @@ export class HttpClient {
         options.fallbackName,
       ),
     };
+  }
+
+  async requestBinary(url: string, options: BinaryRequestOptions = {}): Promise<Uint8Array> {
+    const sessionToken = options.requireCurrentSession ? this.getAccessToken() : null;
+    if (options.requireCurrentSession && (sessionToken === null || options.auth === false)) {
+      throw new DOMException('Session ended', 'AbortError');
+    }
+    const headers = new Headers();
+    headers.set('Accept', options.accept ?? 'application/octet-stream');
+    const response = await this.send(url, {
+      method: options.method ?? 'GET',
+      headers,
+      auth: options.auth,
+      signal: options.signal,
+    });
+    if (response.status === 204) {
+      throw new Error('Unexpected empty binary response');
+    }
+    const buffer = await response.arrayBuffer();
+    options.signal?.throwIfAborted();
+    if (options.requireCurrentSession && this.getAccessToken() !== sessionToken) {
+      throw new DOMException('Session ended', 'AbortError');
+    }
+    if (buffer.byteLength === 0) {
+      throw new Error('Unexpected empty binary response');
+    }
+    return new Uint8Array(buffer);
   }
 
   private async send(

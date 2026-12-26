@@ -130,6 +130,38 @@ describe('HttpClient', () => {
     })).rejects.toMatchObject({ name: 'AbortError' });
   });
 
+  it('rejects 204 and empty responses in requestBinary and 204 in requestBlob', async () => {
+    const fetchImpl = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(new Response(new Uint8Array(0), { status: 200 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(new Response(new Uint8Array([1, 2, 3]), {
+        status: 200,
+        headers: { 'Content-Type': 'application/vnd.manao.material-preview' },
+      }));
+    const client = createClient(fetchImpl);
+
+    await expect(client.requestBinary('/api/v1/teams/t/materials/m/preview-content', {
+      accept: 'application/vnd.manao.material-preview',
+      requireCurrentSession: true,
+    })).rejects.toThrow('Unexpected empty binary response');
+    await expect(client.requestBinary('/api/v1/teams/t/materials/m/preview-content', {
+      accept: 'application/vnd.manao.material-preview',
+      requireCurrentSession: true,
+    })).rejects.toThrow('Unexpected empty binary response');
+    await expect(client.requestBlob('/api/v1/teams/t/materials/m/download', {
+      requireCurrentSession: true,
+    })).rejects.toThrow('Unexpected empty binary response');
+    const bytes = await client.requestBinary('/api/v1/teams/t/materials/m/preview-content', {
+      accept: 'application/vnd.manao.material-preview',
+      requireCurrentSession: true,
+    });
+    expect(Array.from(bytes)).toEqual([1, 2, 3]);
+    expect(new Headers(fetchImpl.mock.calls[3]?.[1]?.headers).get('Accept')).toBe(
+      'application/vnd.manao.material-preview',
+    );
+  });
+
   it('passes the requested project scope and preserves the personal project count', async () => {
     const list = { items: [], limit: 8, personalCount: 3 };
     const fetchImpl = vi.fn<typeof fetch>(async () => jsonResponse(list));

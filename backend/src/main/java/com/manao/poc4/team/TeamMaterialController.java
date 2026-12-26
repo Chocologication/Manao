@@ -7,6 +7,7 @@ import com.manao.poc4.config.SecurityConfig;
 import com.manao.poc4.team.TeamContracts.TeamMaterialView;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Locale;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
@@ -29,6 +30,9 @@ import org.springframework.web.multipart.MultipartFile;
 @Conditional(SecurityConfig.BackendAuthCondition.class)
 @RequestMapping("/api/v1/teams")
 public final class TeamMaterialController {
+    private static final MediaType MATERIAL_PREVIEW_MEDIA_TYPE =
+        MediaType.parseMediaType("application/vnd.manao.material-preview");
+
     private final TeamMaterialService materials;
 
     public TeamMaterialController(TeamMaterialService materials) {
@@ -76,6 +80,25 @@ public final class TeamMaterialController {
             .header("X-Content-Type-Options", "nosniff")
             .contentType(MediaType.APPLICATION_JSON)
             .body(materials.preview(authentication.getName(), teamId, materialId));
+    }
+
+    @GetMapping("/{teamId}/materials/{materialId}/preview-content")
+    public ResponseEntity<byte[]> previewContent(Authentication authentication, @PathVariable String teamId,
+                                                 @PathVariable String materialId) {
+        var download = materials.download(authentication.getName(), teamId, materialId);
+        if (!isBinaryPreviewFormat(download.filename())) {
+            throw DocumentParserSupport.error("TEAM_MATERIAL_PREVIEW_UNSUPPORTED", 422);
+        }
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+            .header("X-Content-Type-Options", "nosniff")
+            .contentType(MATERIAL_PREVIEW_MEDIA_TYPE)
+            .contentLength(download.body().length)
+            .body(download.body());
+    }
+
+    private static boolean isBinaryPreviewFormat(String filename) {
+        String lower = filename.toLowerCase(Locale.ROOT);
+        return lower.endsWith(".pdf") || lower.endsWith(".jpg") || lower.endsWith(".jpeg");
     }
 
     @DeleteMapping("/{teamId}/materials/{materialId}")

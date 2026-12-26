@@ -17,7 +17,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.manao.poc4.api.GlobalExceptionHandler;
 import com.manao.poc4.persistence.JdbcStoreTestSupport;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.ByteArrayOutputStream;
 import java.time.Clock;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -75,15 +79,57 @@ class TeamMaterialHttpContractTest {
             .andExpect(header().string("Content-Length", Integer.toString(bytes.length)))
             .andExpect(content().contentType("image/jpeg"))
             .andExpect(content().bytes(bytes));
+        mvc.perform(get(path + "/preview-content").accept("application/vnd.manao.material-preview").principal(user(MEMBER)))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+            .andExpect(header().doesNotExist("Content-Disposition"))
+            .andExpect(header().string("Content-Length", Integer.toString(bytes.length)))
+            .andExpect(content().contentType("application/vnd.manao.material-preview"))
+            .andExpect(content().bytes(bytes));
         mvc.perform(get(MATERIALS).principal(user(MEMBER)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[0].id").value(id));
         mvc.perform(get(path + "/download").principal(user(STRANGER))).andExpect(status().isNotFound());
+        mvc.perform(get(path + "/preview-content").principal(user(STRANGER))).andExpect(status().isNotFound());
         mvc.perform(delete(path).principal(user(MEMBER))).andExpect(status().isNotFound());
         mvc.perform(delete(path).principal(user(CAPTAIN)))
             .andExpect(status().isNoContent()).andExpect(header().string("Cache-Control", "no-store"));
         mvc.perform(get(path + "/download").principal(user(MEMBER)))
             .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("TEAM_MATERIAL_NOT_FOUND"));
+        mvc.perform(get(path + "/preview-content").principal(user(MEMBER)))
+            .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("TEAM_MATERIAL_NOT_FOUND"));
+    }
+
+    @Test
+    void servesPdfPreviewContentWithCustomMimeAndRejectsStructuredFormats() throws Exception {
+        byte[] pdfBytes = minimalPdf();
+        var pdfUpload = mvc.perform(multipart(MATERIALS)
+                .file(new MockMultipartFile("file", "指南.pdf", "application/pdf", pdfBytes))
+                .principal(user(CAPTAIN)))
+            .andExpect(status().isCreated()).andReturn();
+        String pdfId = new ObjectMapper().readTree(pdfUpload.getResponse().getContentAsByteArray()).path("id").asText();
+        mvc.perform(get(MATERIALS + "/" + pdfId + "/preview-content")
+                .accept("application/vnd.manao.material-preview")
+                .principal(user(MEMBER)))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+            .andExpect(header().doesNotExist("Content-Disposition"))
+            .andExpect(header().string("Content-Length", Integer.toString(pdfBytes.length)))
+            .andExpect(content().contentType("application/vnd.manao.material-preview"))
+            .andExpect(content().bytes(pdfBytes));
+
+        byte[] docxBytes = minimalDocx("Paragraph text");
+        var docxUpload = mvc.perform(multipart(MATERIALS)
+                .file(new MockMultipartFile("file", "spec.docx", "application/octet-stream", docxBytes))
+                .principal(user(CAPTAIN)))
+            .andExpect(status().isCreated()).andReturn();
+        String docxId = new ObjectMapper().readTree(docxUpload.getResponse().getContentAsByteArray()).path("id").asText();
+        mvc.perform(get(MATERIALS + "/" + docxId + "/preview-content").principal(user(MEMBER)))
+            .andExpect(status().isUnprocessableEntity())
+            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(jsonPath("$.code").value("TEAM_MATERIAL_PREVIEW_UNSUPPORTED"));
     }
 
     @Test
@@ -127,6 +173,22 @@ class TeamMaterialHttpContractTest {
                 .principal(user(MEMBER)))
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.code").value("TEAM_NOT_FOUND"));
+    }
+
+    private static byte[] minimalPdf() throws Exception {
+        try (var doc = new PDDocument(); var out = new ByteArrayOutputStream()) {
+            doc.addPage(new PDPage());
+            doc.save(out);
+            return out.toByteArray();
+        }
+    }
+
+    private static byte[] minimalDocx(String paragraphText) throws Exception {
+        try (var doc = new XWPFDocument(); var out = new ByteArrayOutputStream()) {
+            doc.createParagraph().createRun().setText(paragraphText);
+            doc.write(out);
+            return out.toByteArray();
+        }
     }
 
     private static TestingAuthenticationToken user(String id) {

@@ -4,15 +4,14 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.manao.poc4.api.ApiError;
 import com.manao.poc4.api.ApiException;
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayDeque;
+import java.util.HexFormat;
 import java.util.Locale;
 import java.util.concurrent.Semaphore;
-import javax.imageio.ImageIO;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.apache.poi.openxml4j.opc.OPCPackage;
@@ -23,10 +22,15 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.apache.poi.xwpf.usermodel.XWPFParagraph;
 import org.apache.poi.xwpf.usermodel.XWPFTable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public final class DocumentParserSupport {
+    private static final Logger LOG = LoggerFactory.getLogger(DocumentParserSupport.class);
     static final int MAX_BYTES = 8 * 1024 * 1024;
     static final int MAX_TEXT = 60_000;
+    static final int MAX_JPEG_DIMENSION = 16_384;
+    static final long MAX_JPEG_PIXELS = 64_000_000L;
     private static final int MAX_PDF_PAGES = 100;
     private static final int MAX_DOCX_BLOCKS = 500;
     private static final int MAX_XLSX_SHEETS = 10;
@@ -68,7 +72,13 @@ public final class DocumentParserSupport {
             };
         } catch (ApiException exception) {
             throw exception;
+        } catch (JpegParseException exception) {
+            logRejection("TEAM_MATERIAL_PARSE_FAILED", safeExtension(filename), bytes,
+                exception.dimensions(), exception.getMessage());
+            throw error("TEAM_MATERIAL_PARSE_FAILED", 422);
         } catch (Exception exception) {
+            logRejection("TEAM_MATERIAL_PARSE_FAILED", safeExtension(filename), bytes,
+                "n/a", briefReason(exception));
             throw error("TEAM_MATERIAL_PARSE_FAILED", 422);
         } finally {
             release();
@@ -78,21 +88,25 @@ public final class DocumentParserSupport {
     public static AssistantExtraction parseAssistantSpreadsheet(String filename, byte[] bytes) {
         Parsed parsed = parse(filename, bytes);
         if (parsed.format() != Format.XLSX) {
+            logRejection("TEAM_MATERIAL_UNSUPPORTED", safeExtension(filename), bytes,
+                "n/a", "assistant spreadsheet requires XLSX");
             throw error("TEAM_MATERIAL_UNSUPPORTED", 422);
         }
         return new AssistantExtraction(parsed.text(), parsed.truncated());
     }
 
     private static Format detect(String filename, byte[] bytes) {
-        String lower = filename.toLowerCase(Locale.ROOT);
-        int dot = lower.lastIndexOf('.');
-        String extension = dot < 0 ? "" : lower.substring(dot + 1);
+        String extension = rawExtension(filename);
         Format format = switch (extension) {
             case "jpg", "jpeg" -> Format.JPEG;
             case "pdf" -> Format.PDF;
             case "docx" -> Format.DOCX;
             case "xlsx" -> Format.XLSX;
-            default -> throw error("TEAM_MATERIAL_UNSUPPORTED", 422);
+            default -> {
+                logRejection("TEAM_MATERIAL_UNSUPPORTED", safeExtension(filename), bytes,
+                    "n/a", "unsupported extension");
+                throw error("TEAM_MATERIAL_UNSUPPORTED", 422);
+            }
         };
         boolean match = switch (format) {
             case JPEG -> bytes.length >= 3 && (bytes[0] & 255) == 255
@@ -101,36 +115,194 @@ public final class DocumentParserSupport {
             case DOCX, XLSX -> bytes.length >= 2 && bytes[0] == 'P' && bytes[1] == 'K';
         };
         if (!match) {
+            logRejection("TEAM_MATERIAL_UNSUPPORTED", extension, bytes,
+                "n/a", "magic bytes mismatch for " + format.name());
             throw error("TEAM_MATERIAL_UNSUPPORTED", 422);
         }
         return format;
     }
 
-    private static Parsed parseJpeg(byte[] bytes) throws IOException {
-        try (var input = ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))) {
-            var readers = ImageIO.getImageReaders(input);
-            if (!readers.hasNext()) {
-                throw new IOException("Missing JPEG reader");
+    private static Parsed parseJpeg(byte[] bytes) throws JpegParseException {
+        if (bytes.length < 4 || (bytes[0] & 0xFF) != 0xFF || (bytes[1] & 0xFF) != 0xD8) {
+            throw new JpegParseException("n/a", "missing JPEG SOI marker");
+        }
+        int pos = 2;
+        int width = 0;
+        int height = 0;
+        int frameComponents = 0;
+        boolean foundSof = false;
+        boolean foundSos = false;
+
+        while (pos < bytes.length) {
+            // Advance to next marker prefix 0xFF (tolerating extraneous bytes between segments like libjpeg).
+            while (pos < bytes.length && (bytes[pos] & 0xFF) != 0xFF) {
+                pos++;
             }
-            var reader = readers.next();
-            try {
-                reader.setInput(input, true, true);
-                int width = reader.getWidth(0);
-                int height = reader.getHeight(0);
-                if (width < 1 || height < 1 || width > 8192 || height > 8192 || (long) width * height > 16_000_000) {
-                    throw new IOException("JPEG dimensions exceed limits");
+            if (pos >= bytes.length) {
+                break;
+            }
+            // Skip one or more 0xFF fill bytes.
+            while (pos < bytes.length && (bytes[pos] & 0xFF) == 0xFF) {
+                pos++;
+            }
+            if (pos >= bytes.length) {
+                break;
+            }
+            int marker = bytes[pos++] & 0xFF;
+            if (marker == 0x00) {
+                // Byte-stuffed 0xFF00 outside a segment; keep scanning.
+                continue;
+            }
+            if (marker == 0xD9) {
+                // EOI before finding both SOF and SOS means no valid image scan.
+                break;
+            }
+            if (marker == 0x01 || (marker >= 0xD0 && marker <= 0xD7) || marker == 0xD8) {
+                // Standalone markers without length field (TEM, RST0..RST7, SOI).
+                continue;
+            }
+            if (pos + 2 > bytes.length) {
+                throw new JpegParseException(dimensionsLabel(width, height), "truncated JPEG marker length");
+            }
+            int segmentLength = uint16(bytes, pos);
+            if (segmentLength < 2 || pos + segmentLength > bytes.length) {
+                throw new JpegParseException(dimensionsLabel(width, height), "truncated JPEG marker segment");
+            }
+            if (isSofMarker(marker)) {
+                if (segmentLength < 8) {
+                    throw new JpegParseException("n/a", "truncated JPEG SOF segment");
                 }
-                var parameters = reader.getDefaultReadParam();
-                parameters.setSourceSubsampling(8, 8, 0, 0);
-                reader.addIIOReadWarningListener((source, warning) -> {
-                    throw error("TEAM_MATERIAL_PARSE_FAILED", 422);
-                });
-                reader.read(0, parameters);
-            } finally {
-                reader.dispose();
+                int precision = bytes[pos + 2] & 0xFF;
+                int sofHeight = uint16(bytes, pos + 3);
+                int sofWidth = uint16(bytes, pos + 5);
+                int components = bytes[pos + 7] & 0xFF;
+                if (precision < 2 || precision > 16) {
+                    throw new JpegParseException(dimensionsLabel(sofWidth, sofHeight), "invalid JPEG sample precision");
+                }
+                if (components != 1 && components != 3 && components != 4) {
+                    throw new JpegParseException(dimensionsLabel(sofWidth, sofHeight),
+                        "unsupported JPEG component count " + components);
+                }
+                if (segmentLength != 8 + 3 * components) {
+                    throw new JpegParseException(dimensionsLabel(sofWidth, sofHeight), "invalid JPEG SOF length");
+                }
+                for (int i = 0; i < components; i++) {
+                    int sampling = bytes[pos + 8 + i * 3 + 1] & 0xFF;
+                    int hSample = (sampling >>> 4) & 0x0F;
+                    int vSample = sampling & 0x0F;
+                    if (hSample < 1 || hSample > 4 || vSample < 1 || vSample > 4) {
+                        throw new JpegParseException(dimensionsLabel(sofWidth, sofHeight),
+                            "invalid JPEG component sampling factor");
+                    }
+                }
+                if (sofWidth < 1 || sofHeight < 1) {
+                    throw new JpegParseException(dimensionsLabel(sofWidth, sofHeight), "invalid JPEG dimensions");
+                }
+                if (sofWidth > MAX_JPEG_DIMENSION || sofHeight > MAX_JPEG_DIMENSION
+                    || (long) sofWidth * sofHeight > MAX_JPEG_PIXELS) {
+                    throw new JpegParseException(dimensionsLabel(sofWidth, sofHeight),
+                        "JPEG dimensions exceed limits");
+                }
+                width = sofWidth;
+                height = sofHeight;
+                frameComponents = components;
+                foundSof = true;
+            } else if (marker == 0xDA) {
+                // Start of Scan (SOS): verify it follows SOF, has valid header length, and non-empty scan data.
+                if (!foundSof) {
+                    throw new JpegParseException("n/a", "JPEG SOS encountered before SOF");
+                }
+                if (segmentLength < 6) {
+                    throw new JpegParseException(dimensionsLabel(width, height), "truncated JPEG SOS header");
+                }
+                int scanComponents = bytes[pos + 2] & 0xFF;
+                if (scanComponents < 1 || scanComponents > frameComponents
+                    || segmentLength != 6 + 2 * scanComponents) {
+                    throw new JpegParseException(dimensionsLabel(width, height), "invalid JPEG SOS header");
+                }
+                if (pos + segmentLength >= bytes.length) {
+                    throw new JpegParseException(dimensionsLabel(width, height), "missing JPEG scan payload");
+                }
+                foundSos = true;
+                break;
             }
+            pos += segmentLength;
+        }
+
+        if (!foundSof) {
+            throw new JpegParseException("n/a", "missing JPEG SOF frame header");
+        }
+        if (!foundSos) {
+            throw new JpegParseException(dimensionsLabel(width, height), "missing JPEG SOS scan header");
         }
         return new Parsed(Format.JPEG, "", false, null);
+    }
+
+    private static boolean isSofMarker(int marker) {
+        return marker >= 0xC0 && marker <= 0xCF && marker != 0xC4 && marker != 0xC8 && marker != 0xCC;
+    }
+
+    private static int uint16(byte[] bytes, int offset) {
+        return ((bytes[offset] & 0xFF) << 8) | (bytes[offset + 1] & 0xFF);
+    }
+
+    private static String rawExtension(String filename) {
+        if (filename == null) {
+            return "";
+        }
+        String lower = filename.toLowerCase(Locale.ROOT);
+        int dot = lower.lastIndexOf('.');
+        return dot < 0 ? "" : lower.substring(dot + 1);
+    }
+
+    private static String safeExtension(String filename) {
+        String ext = rawExtension(filename).replaceAll("[^a-z0-9_-]", "");
+        if (ext.isEmpty()) {
+            return "none";
+        }
+        return ext.length() > 16 ? ext.substring(0, 16) : ext;
+    }
+
+    private static String magicHex(byte[] bytes) {
+        if (bytes == null || bytes.length == 0) {
+            return "empty";
+        }
+        return HexFormat.of().formatHex(bytes, 0, Math.min(bytes.length, 8));
+    }
+
+    private static String dimensionsLabel(int width, int height) {
+        return width > 0 || height > 0 ? width + "x" + height : "n/a";
+    }
+
+    private static String briefReason(Exception exception) {
+        String type = exception.getClass().getSimpleName();
+        String message = exception.getMessage();
+        if (message == null || message.isBlank()) {
+            return type;
+        }
+        String cleaned = message.replaceAll("[\\r\\n\\t]+", " ").strip();
+        if (cleaned.length() > 160) {
+            cleaned = cleaned.substring(0, 160);
+        }
+        return type + ": " + cleaned;
+    }
+
+    private static void logRejection(String code, String extension, byte[] bytes, String dimensions, String reason) {
+        LOG.warn("team material rejected: code={} extension={} sizeBytes={} magicHex={} dimensions={} reason={}",
+            code, extension, bytes == null ? 0 : bytes.length, magicHex(bytes), dimensions, reason);
+    }
+
+    private static final class JpegParseException extends IOException {
+        private final String dimensions;
+
+        private JpegParseException(String dimensions, String message) {
+            super(message);
+            this.dimensions = dimensions;
+        }
+
+        private String dimensions() {
+            return dimensions;
+        }
     }
 
     private static Parsed parsePdf(byte[] bytes) throws IOException {
@@ -152,6 +324,8 @@ public final class DocumentParserSupport {
             try (var archive = new ZipSecureFile(file.toFile())) {
                 String mainPart = format == Format.DOCX ? "word/document.xml" : "xl/workbook.xml";
                 if (archive.getEntry(mainPart) == null || archive.getEntry("[Content_Types].xml") == null) {
+                    logRejection("TEAM_MATERIAL_UNSUPPORTED", format.name().toLowerCase(Locale.ROOT), bytes,
+                        "n/a", "missing required OOXML entries");
                     throw error("TEAM_MATERIAL_UNSUPPORTED", 422);
                 }
                 var entries = archive.getEntries();
