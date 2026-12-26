@@ -94,7 +94,7 @@ function ExportActions(props: Props) {
       <small>{ready ? '默认只含脱敏证据，不含源码或原始日志。' : '没有已确认的成果版本，仅支持导出脱敏证据。'}</small>
       {confirmOpen && (
         <div className="replay-confirm" role="group" aria-label="确认附带脱敏源码">
-          <p>将读取成果版本下的源码，移除检测到凭据的整行。请确认有权分享，并在发送前检查内容。</p>
+          <p>将读取成果版本下的源码。脱敏可能移除整行代码，请在分享前检查内容。</p>
           <div className="replay-actions">
             <button type="button" onClick={() => { request.current?.abort(); setBusy(false); setConfirmOpen(false); }}>取消</button>
             <button type="button" onClick={() => void download(true)} disabled={busy || !ready}>

@@ -121,6 +121,13 @@ export function validationVersion(source: string | undefined, { revision, worksp
   return source === revision && revision === workspace ? 'current' : 'stale';
 }
 
+// Once application starts the proposal build no longer describes the selected changes.
+export function taskValidation(turn: Turn, build?: Validation): Validation | undefined {
+  const app = turn.applyPolicy === 'REVIEW' ? turn.application : undefined;
+  if (!app?.state) return build;
+  return app.state === 'COMPLETED' || app.state === 'VALIDATION_FAILED' ? app.validation : undefined;
+}
+
 export function getTaskEvidence(turn: Turn, build?: Validation, currentRevision?: string | null) {
   const review = turn.applyPolicy === 'REVIEW';
   const app = review ? turn.application : undefined;
@@ -130,8 +137,7 @@ export function getTaskEvidence(turn: Turn, build?: Validation, currentRevision?
   const { paths, changes, incomplete, partial } = changedFiles(turn);
   const tools = getToolSteps(turn);
   const steps = { done: tools.filter(t => t.completed).length, total: tools.length };
-  // A successful proposal build cannot validate a subsequently applied subset of its hunks.
-  const data = state ? applied ? app?.validation : undefined : build;
+  const data = taskValidation(turn, build);
   const check = data && getValidationEvidence(data);
   const revision = applied ? app?.workspaceRevision ?? null : turn.task?.workspaceRevision ?? null;
   const source = typeof data?.sourceRevision === 'string' ? data.sourceRevision : undefined;

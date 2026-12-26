@@ -52,7 +52,11 @@ function PickerDialog({ projectId, source, onPrepare, onClose }: Pick<Props, 'pr
   source: Source;
   onClose(): void;
 }) {
-  const { path, revision, run } = source;
+  const [useStatic, setUseStatic] = useState(false);
+  const { revision } = source;
+  const run = useStatic ? undefined : source.run;
+  // Only the saved document has a known source path. A live page can render any file.
+  const path = run ? null : source.path;
   const dialog = useRef<HTMLDialogElement>(null);
   const [preview, setPreview] = useState<PreviewState>();
   const [error, setError] = useState('');
@@ -98,7 +102,10 @@ function PickerDialog({ projectId, source, onPrepare, onClose }: Pick<Props, 'pr
     onCancel={event => { event.preventDefault(); onClose(); }}>
     <header>
       <div><h2 id="studio-visual-task-title">点选网页中的元素</h2>
-        <p>{run ? '选取页面元素后，回到对话填写修改要求。' : path + ' · 选中后回到对话，确认前不会改动文件。'}</p>
+        <p>{run ? '选取页面元素后，回到对话填写修改要求。' : path + ' · 已保存的 HTML，不执行项目脚本。'}</p>
+        {run && (source.path
+          ? <button type="button" onClick={() => { setError(''); setUseStatic(true); }}>切换到静态预览 {source.path}</button>
+          : <p>运行页面无法点选时，可先打开已保存的 HTML 文件再使用静态预览。</p>)}
       </div>
       <button type="button" aria-label="关闭网页点选" onClick={onClose}><X size={17} /></button>
     </header>
@@ -121,9 +128,7 @@ function PickerDialog({ projectId, source, onPrepare, onClose }: Pick<Props, 'pr
 
 export function VisualTask({ projectId, revision, run, runtimeTemplate, activePath, disabled, onPrepare }: Props) {
   const [source, setSource] = useState<Source | null>(null);
-  // A running app may render a different HTML entry point than the editor's active file.
-  // Without an explicit source map, send only page location to Studio.
-  const path = run ? null : activePath && /\.html?$/i.test(activePath) ? activePath :
+  const path = activePath && /\.html?$/i.test(activePath) ? activePath :
     runtimeTemplate === 'node-javascript-web' ? 'src/index.html' : null;
   const hint = !run && !path ? '请打开一个 HTML 文件，或启动支持点选的网页项目。'
     : disabled || !revision ? '请先保存文件并等待当前操作结束。' : '点选网页中的元素';

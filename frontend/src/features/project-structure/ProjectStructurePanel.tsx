@@ -5,7 +5,7 @@ import { readWithProjectBusyRetry } from '@/api/projectBusyRetry';
 import type { ProjectDirectoryPath, ProjectRelativePath, WorkspaceRevision } from '@/contracts/file';
 import { useWorkspaceSession } from '@/features/editor/workspaceSession';
 import { parseProjectRelativePath } from '@/features/files/pathPolicy';
-import { buildStructureGraph, type ProjectSource, type StructureEdge } from './structureGraph';
+import type { ProjectSource, StructureEdge } from './structureGraph';
 import './ProjectStructurePanel.css';
 
 const MAX_SOURCE_FILES = 100;
@@ -177,7 +177,10 @@ function StructureDialog({ projectId, onOpenFile, close }: ProjectStructurePanel
   const query = useQuery({
     queryKey: ['project-structure', projectId, titleId],
     queryFn: async ({ signal }) => {
-      const { sources, revision, partial } = await readProjectSources(projectId, signal);
+      const [{ buildStructureGraph }, { sources, revision, partial }] = await Promise.all([
+        import('./structureGraph'), readProjectSources(projectId, signal),
+      ]);
+      throwIfAborted(signal);
       // Keep only file relationships, never retain the user's source in this cache.
       const graph = buildStructureGraph(sources, { maxFiles: MAX_SOURCE_FILES, maxBytes: MAX_SOURCE_BYTES });
       return { graph, revision, partial };
@@ -246,6 +249,7 @@ function StructureDialog({ projectId, onOpenFile, close }: ProjectStructurePanel
                   <li className="project-structure-file" key={path}>
                     <button type="button" className="project-structure-file-link" onClick={() => openFile(path)}>{path}</button>
                     {inCycle ? <span className="project-structure-cycle">循环依赖</span> : null}
+                    {graph.unparsedFiles.includes(path) && <span>语法未解析，未分析该文件的依赖</span>}
                     {outgoing.length > 0 ? (
                       <ul className="project-structure-dependencies">
                         {outgoing.map((edge, index) => (

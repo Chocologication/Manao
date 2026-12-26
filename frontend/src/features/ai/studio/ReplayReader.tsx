@@ -129,6 +129,7 @@ export function ReplayReader() {
                 <dt>工作区版本</dt><dd>{bundle.workspaceRevision ?? '未记录'}</dd>
                 <dt>运行环境</dt><dd>{bundle.runtimeLabel ?? '未记录'}</dd>
                 <dt>变更文件</dt><dd>{bundle.changedPaths.length ? bundle.changedPaths.join('、') : '无'}</dd>
+                {!!bundle.proposedPaths?.length && <><dt>方案涉及文件</dt><dd>{bundle.proposedPaths.join('、')}</dd></>}
               </dl>
               <p className="replay-summary">{bundle.summary}</p>
               {bundle.validation && <p>{bundle.validation.result} · 测试 {bundle.validation.tests}，失败 {bundle.validation.failures}，错误 {bundle.validation.errors}，跳过 {bundle.validation.skipped}</p>}
@@ -136,9 +137,13 @@ export function ReplayReader() {
             </section>
             <section aria-labelledby="replay-steps-title">
               <h3 id="replay-steps-title">启动步骤</h3>
+              {bundle.sourceFiles?.some(file => file.redacted) &&
+                <p role="status">标注“已脱敏”的文件可能缺少代码，仅供阅读。请对照原文件补全后再运行。</p>}
               <ol>
                 <li>在隔离的本地副本中按运行环境准备工具链。</li>
                 <li>从下方逐个下载文件并按路径还原，检查脱敏内容。</li>
+                {bundle.runtimeTemplate?.startsWith('node-typescript-') &&
+                  <li>确认已还原 tsconfig.json，检查依赖和脚本后执行 pnpm install --frozen-lockfile 和 pnpm build。</li>}
                 <li>{bundle.runtimeCommand ? '建议命令：' + bundle.runtimeCommand + '。请先核对项目脚本和依赖。' : '依据项目自身说明准备依赖，再人工检查和运行。'}</li>
               </ol>
               <small>导入器不会执行命令或脚本。模板版本：{bundle.runtimeLabel ?? '未知'}</small>

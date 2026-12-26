@@ -21,6 +21,20 @@ export function containsSensitiveText(text: string): boolean {
 }
 
 export function redactSensitiveText(text: string): string {
+  return filterLines(text, hasSecret);
+}
+
+// Only source code can contain these bindings. Keep checking the rest of each line,
+// including defaults and comments. Never relax prompt, diagnostic or log filtering.
+export function redactReplaySource(path: string, text: string): string {
+  if (!/\.[cm]?[jt]sx?$/i.test(path)) return redactSensitiveText(text);
+  const cleaned = text.replace(/\?token=[^'"\s\\]+(?=['"])/gi, '?redacted');
+  return filterLines(cleaned, line => hasSecret(line
+    .replace(/\bpassword\s*:\s*process\.env\.[A-Z_][A-Z0-9_]*(?=\s*[,}])/g, '')
+    .replace(/\bsessionId\s*[:=]\s*(?:activeSession|(['"])[a-f0-9]\1\.repeat\(\d+\))(?=\s*[,}])/g, '')));
+}
+
+function filterLines(text: string, sensitive: (line: string) => boolean): string {
   const safe: string[] = [];
   let inKey = false;
   let removed = false;
@@ -32,7 +46,7 @@ export function redactSensitiveText(text: string): string {
       continue;
     }
     // An incomplete block is redacted through EOF. Never export a partial key.
-    if (inKey || hasSecret(line)) removed = true;
+    if (inKey || sensitive(line)) removed = true;
     else safe.push(line);
   }
   return removed ? safe.join('\n') : text;

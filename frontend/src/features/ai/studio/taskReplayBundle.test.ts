@@ -1,3 +1,5 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getFileContent, listDirectory } from '@/api/fileApi';
 import { createTaskReplayBundle, collectTaskReplaySources, parseTaskReplayBundle, taskReplayFilename } from './taskReplayBundle';
@@ -21,6 +23,66 @@ const tree = (directory: string, entries: { path: string; kind: 'file' | 'direct
 beforeEach(() => vi.resetAllMocks());
 
 describe('taskReplayBundle', () => {
+  it('keeps proposed paths separate and preserves the failed pre-application build', () => {
+    const turn = makeTurn({ applyPolicy: 'REVIEW', state: 'REVIEW', files: [{
+      path: 'src/new.ts', before: null, beforeSha256: null, after: 'ok',
+      hunks: [{ id: 'h', start: 0, before: [], after: ['ok'] }],
+    }] });
+    const build = { goal: 'test', exitCode: 1, errors: [{ path: null, message: 'Example failure' }] };
+    const roundTrip = () => parseTaskReplayBundle(JSON.parse(JSON.stringify(
+      createTaskReplayBundle({ projectId: 'p', turn, build }))));
+    const proposal = roundTrip();
+    expect(proposal).toMatchObject({ changedPaths: [], proposedPaths: ['src/new.ts'], receiptId: null,
+      validation: { exitCode: 1 }, validationErrors: ['Example failure'] });
+    expect(proposal.summary).not.toContain('成果文件数');
+    turn.application = { state: 'APPLYING', requestId: 'apply' };
+    expect(roundTrip()).toMatchObject({ changedPaths: [], validation: null, validationErrors: [] });
+    turn.application = { state: 'COMPLETED', requestId: 'apply', hunkIds: ['h'], validation: { exitCode: 0 } };
+    expect(roundTrip()).toMatchObject({ changedPaths: ['src/new.ts'], receiptId: 'apply',
+      validation: { exitCode: 0 }, validationErrors: [] });
+  });
+
+  it.each(['node-javascript-web', 'node-typescript-console', 'node-typescript-web'] as const)(
+    'round-trips the build inputs of %s', async runtimeTemplate => {
+      const root = '../backend/src/main/resources/workspace-template-' + runtimeTemplate + '/';
+      vi.mocked(listDirectory).mockImplementation(async (_, directory) => tree(directory,
+        readdirSync(root + directory, { withFileTypes: true }).map(entry => ({
+          name: entry.name, path: [directory, entry.name].filter(Boolean).join('/'),
+          kind: entry.isDirectory() ? 'directory' : 'file', sizeBytes: null,
+        }))) as never);
+      vi.mocked(getFileContent).mockImplementation(async (_, path) => ({
+        path, content: readFileSync(root + path, 'utf8'), workspaceRevision: 'rev-1',
+      }) as never);
+      const bundle = createTaskReplayBundle({ projectId: 'p', turn: makeTurn(), runtimeTemplate });
+      const { files } = await collectTaskReplaySources({ projectId: 'p', revision: 'rev-1', runtimeTemplate, changedPaths: [] });
+      const parsed = parseTaskReplayBundle(JSON.parse(JSON.stringify({ ...bundle, sourceFiles: files })));
+      const sources = new Map(parsed.sourceFiles?.map(file => [file.path, file.content]));
+      expect(sources.has('tsconfig.json')).toBe(runtimeTemplate.includes('typescript'));
+      for (const [path, content] of sources) {
+        if (path.endsWith('.js')) {
+          const check = spawnSync(process.execPath, ['--input-type=module', '--check'], { input: content, encoding: 'utf8' });
+          expect(check.status, path + ' ' + check.stderr).toBe(0);
+        }
+        if (/app\.[jt]s$/.test(path)) expect(content).toBe(readFileSync(root + path, 'utf8'));
+      }
+      if (runtimeTemplate === 'node-javascript-web') {
+        expect(sources.get('src/element-picker.js')).toContain('sessionId: activeSession');
+        expect(sources.get('src/element-picker.test.js')).not.toContain('token=secret');
+      }
+    });
+
+  it('continues filtering literal credentials next to safe environment references', () => {
+    const bundle = createTaskReplayBundle({ projectId: 'p', turn: makeTurn(), runtimeTemplate: 'node-javascript-web' });
+    const content = [
+      "password: process.env.DB_PASSWORD || 'fallback-value',",
+      "password: process.env.DB_PASSWORD, token: 'inline-value',",
+      "sessionId: 'private-value',",
+    ].join('\n');
+    const parsed = parseTaskReplayBundle({ ...bundle, sourceFiles: [{ path: 'src/app.js', content, redacted: false }] });
+    expect(parsed.sourceFiles?.[0]?.content).not.toMatch(/fallback-value|inline-value|private-value/);
+    expect(parsed.sourceFiles?.[0]?.redacted).toBe(true);
+  });
+
   it('exports compact redacted evidence without prompts, replies, or arbitrary errors', () => {
     const turn = makeTurn({ error: 'Bearer abcdefghijklmnop\nsafe detail' });
     const bundle = createTaskReplayBundle({

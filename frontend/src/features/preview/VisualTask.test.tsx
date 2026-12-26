@@ -28,6 +28,28 @@ const selection: PreviewElementSelection = {
 };
 
 describe('VisualTask static preview', () => {
+  it('keeps a same-host run isolated and reads saved HTML only after explicit selection', async () => {
+    const onPrepare = vi.fn(() => null);
+    const props = { projectId: 'p', revision: '7', activePath: 'about.html', disabled: false, onPrepare,
+      run: { id: 'run', url: 'http://localhost:30123' } };
+    vi.mocked(getFileContent).mockClear().mockResolvedValueOnce({
+      path: 'about.html', workspaceRevision: '7', content: '<button>About</button>',
+    } as never);
+    const view = render(<VisualTask {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: '点选网页中的元素' }));
+    expect(screen.getByText(/共用主机/)).toBeInTheDocument();
+    expect(screen.queryByTitle('独立来源的项目预览')).toBeNull();
+    expect(getFileContent).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /静态预览 about.html/ }));
+    const frame = await screen.findByTitle('独立来源的项目预览') as HTMLIFrameElement;
+    expect(frame.srcdoc).toContain('About');
+    expect(frame).toHaveAttribute('sandbox', 'allow-scripts');
+    expect(getFileContent).toHaveBeenCalledWith('p', 'about.html', expect.anything());
+    view.rerender(<VisualTask {...props} revision="8" />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(onPrepare).not.toHaveBeenCalled();
+  });
+
   it('reads saved HTML, selects an element, and prepares a version-bound review target', async () => {
     const onPrepare = vi.fn(() => null);
     render(<VisualTask projectId="prj-alice-web" revision="rev-1" runtimeTemplate="node-javascript-web"

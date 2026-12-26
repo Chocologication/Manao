@@ -2,8 +2,8 @@ import { getFileContent, listDirectory } from '@/api/fileApi';
 import { RUNTIME_TEMPLATE_META, type RuntimeTemplateId } from '@/contracts/project';
 import { templateRunDisplay } from '@/contracts/run';
 import { parseProjectDirectoryPath, parseProjectRelativePath } from '@/features/files/pathPolicy';
-import { getTaskEvidence } from './taskEvidence';
-import { containsSensitiveText, redactSensitiveText } from './studioPrivacy';
+import { getTaskEvidence, taskValidation } from './taskEvidence';
+import { containsSensitiveText, redactReplaySource, redactSensitiveText } from './studioPrivacy';
 import type { Turn, Validation } from './types';
 
 export const MAX_BUNDLE_BYTES = 2 * 1024 * 1024;
@@ -44,6 +44,7 @@ export type TaskReplayBundle = {
   status: string;
   summary: string;
   changedPaths: string[];
+  proposedPaths?: string[];
   validation: { goal: string; exitCode: number | null; tests: number; failures: number; errors: number; skipped: number; result: string } | null;
   validationErrors: string[];
   sourceFiles?: ReplaySourceFile[];
@@ -94,15 +95,6 @@ function validationErrors(data: Validation | undefined): string[] {
   return [...new Set(errors)].slice(0, 30);
 }
 
-function currentValidation(turn: Turn, build?: Validation): Validation | undefined {
-  if (turn.applyPolicy === 'REVIEW') {
-    const state = turn.application?.state;
-    if (state === 'COMPLETED' || state === 'VALIDATION_FAILED') return turn.application?.validation;
-    return undefined;
-  }
-  return build;
-}
-
 export function createTaskReplayBundle(options: {
   projectId: string;
   runtimeTemplate?: RuntimeTemplateId | null;
@@ -114,7 +106,7 @@ export function createTaskReplayBundle(options: {
   const evidence = getTaskEvidence(turn, options.build);
   const runtimeTemplate = options.runtimeTemplate && RUNTIME_IDS.includes(options.runtimeTemplate) ? options.runtimeTemplate : null;
   const runtime = runtimeTemplate ? templateRunDisplay(runtimeTemplate) : null;
-  const validationData = currentValidation(turn, options.build);
+  const validationData = taskValidation(turn, options.build);
   const totals = evidence.check?.totals;
   const revision = safeToken(evidence.revision, 256);
   const appliedHunkIds = turn.applyPolicy === 'REVIEW'
@@ -122,11 +114,14 @@ export function createTaskReplayBundle(options: {
     ? [...new Set((turn.application?.hunkIds ?? []).map(id => safeToken(id, 120)).filter((id): id is string => id !== null))].slice(0, 2000)
     : [];
   const candidatePaths = evidence.paths.map(safePath).filter((path): path is string => path !== null);
-  const changedPaths = [...new Set(candidatePaths)].slice(0, MAX_CHANGED_PATHS);
+  const paths = [...new Set(candidatePaths)].slice(0, MAX_CHANGED_PATHS);
+  const proposal = turn.applyPolicy === 'REVIEW' && !evidence.applied;
+  const changedPaths = proposal ? [] : paths;
   const status = limitedText(evidence.status, 100) || '结果待确认';
   const summary = [
     status,
-    changedPaths.length ? '成果文件数 ' + changedPaths.length : '没有可公开的文件变更路径',
+    proposal && paths.length ? '方案涉及 ' + paths.length + ' 个文件，尚未确认应用'
+      : changedPaths.length ? '成果文件数 ' + changedPaths.length : '没有可公开的文件变更路径',
     evidence.check ? limitedText(evidence.verification, 180) : '验证记录未确认',
   ].filter(Boolean).join('\n');
   const bundle: TaskReplayBundle = {
@@ -135,7 +130,7 @@ export function createTaskReplayBundle(options: {
     projectId: safeProjectId(options.projectId),
     turnId: safeToken(turn.id, 120) ?? 'task',
     taskId: safeToken(turn.task?.taskId ?? turn.taskId ?? null, 120),
-    receiptId: safeToken(turn.application?.requestId ?? turn.task?.taskId ?? turn.taskId ?? null, 120),
+    receiptId: safeToken(turn.applyPolicy === 'REVIEW' ? turn.application?.requestId : turn.task?.taskId ?? turn.taskId, 120),
     appliedHunkIds,
     workspaceRevision: revision,
     runtimeTemplate,
@@ -147,6 +142,7 @@ export function createTaskReplayBundle(options: {
     status,
     summary,
     changedPaths,
+    ...(proposal && paths.length ? { proposedPaths: paths } : {}),
     validation: evidence.check ? {
       goal: limitedText(evidence.check.goal, 80) || '验证',
       exitCode: Number.isSafeInteger(validationData?.exitCode) ? validationData?.exitCode as number : null,
@@ -166,7 +162,9 @@ export function createTaskReplayBundle(options: {
 
 function sourceAllowed(path: string, runtimeTemplate: RuntimeTemplateId | null, changed: Set<string>): boolean {
   if (NODE_TEMPLATES.has(runtimeTemplate as RuntimeTemplateId)) {
-    return path === 'package.json' || path === 'pnpm-lock.yaml' || path.startsWith('src/') && CODE_EXTENSIONS.has(extension(path));
+    return path === 'package.json' || path === 'pnpm-lock.yaml'
+      || path === 'tsconfig.json' && runtimeTemplate?.startsWith('node-typescript-') === true
+      || path.startsWith('src/') && CODE_EXTENSIONS.has(extension(path));
   }
   return changed.has(path) && CODE_EXTENSIONS.has(extension(path));
 }
@@ -246,7 +244,7 @@ export async function collectTaskReplaySources(options: {
     if (response.path !== path || response.workspaceRevision !== revision) throw new Error('Workspace changed during collection');
     const bytes = new TextEncoder().encode(response.content).byteLength;
     if (bytes > MAX_FILE_BYTES || totalBytes + bytes > MAX_TOTAL_SOURCE_BYTES) { skipped++; continue; }
-    const redactedContent = redactSensitiveText(response.content);
+    const redactedContent = redactReplaySource(path, response.content);
     const redacted = redactedContent !== response.content;
     const finalBytes = new TextEncoder().encode(redactedContent).byteLength;
     if (finalBytes > MAX_FILE_BYTES || totalBytes + finalBytes > MAX_TOTAL_SOURCE_BYTES) { skipped++; continue; }
@@ -270,6 +268,17 @@ function validRuntime(value: unknown): value is RuntimeTemplateId | null {
   return value === null || typeof value === 'string' && RUNTIME_IDS.includes(value as RuntimeTemplateId);
 }
 
+function parsePaths(value: unknown): string[] {
+  if (!Array.isArray(value) || value.length > MAX_CHANGED_PATHS) throw new Error('Invalid replay paths');
+  const paths = new Set<string>();
+  for (const item of value) {
+    const path = safePath(item);
+    if (!path || paths.has(path)) throw new Error('Invalid replay paths');
+    paths.add(path);
+  }
+  return [...paths];
+}
+
 export function parseTaskReplayBundle(value: unknown): TaskReplayBundle {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid replay package');
   const raw = value as Record<string, unknown>;
@@ -282,19 +291,16 @@ export function parseTaskReplayBundle(value: unknown): TaskReplayBundle {
       || !['AUTO', 'REVIEW'].includes(String(raw.applyPolicy))
       || !['RUNNING', 'STOPPING', 'STOPPED', 'ATTENTION', 'COMPLETED', 'REVIEW', 'FAILED'].includes(String(raw.state))
       || typeof raw.status !== 'string' || raw.status.length > 120 || typeof raw.summary !== 'string' || raw.summary.length > 1800
-      || !Array.isArray(raw.changedPaths) || raw.changedPaths.length > MAX_CHANGED_PATHS
       || !Array.isArray(raw.validationErrors) || raw.validationErrors.length > 30
       || raw.skippedSourceFiles !== undefined && (!Number.isSafeInteger(raw.skippedSourceFiles) || (raw.skippedSourceFiles as number) < 0 || (raw.skippedSourceFiles as number) > 10_000)) {
     throw new Error('Invalid replay package');
   }
-  const parsedChangedPaths = raw.changedPaths.map(safePath);
-  const changedPathSet = new Set<string>();
-  const changedPaths = parsedChangedPaths.filter((path): path is string => {
-    if (path === null || changedPathSet.has(path)) return false;
-    changedPathSet.add(path);
-    return true;
-  });
-  if (changedPaths.length !== parsedChangedPaths.length) throw new Error('Invalid replay paths');
+  const changedPaths = parsePaths(raw.changedPaths);
+  const changedPathSet = new Set(changedPaths);
+  const proposedPaths = raw.proposedPaths === undefined ? undefined : parsePaths(raw.proposedPaths);
+  if (proposedPaths && (raw.applyPolicy !== 'REVIEW' || changedPaths.length || raw.appliedHunkIds.length)) {
+    throw new Error('Invalid replay proposal');
+  }
   const errors = raw.validationErrors.map(item => {
     if (typeof item !== 'string' || item.length > MAX_VALIDATION_ERROR_LENGTH) throw new Error('Invalid replay errors');
     return limitedText(item, MAX_VALIDATION_ERROR_LENGTH);
@@ -322,7 +328,7 @@ export function parseTaskReplayBundle(value: unknown): TaskReplayBundle {
       const fileBytes = new TextEncoder().encode(row.content).byteLength;
       if (fileBytes > MAX_FILE_BYTES || bytes + fileBytes > MAX_TOTAL_SOURCE_BYTES) throw new Error('Replay source exceeds size limits');
       bytes += fileBytes;
-      const cleaned = redactSensitiveText(row.content);
+      const cleaned = redactReplaySource(path, row.content);
       sourceFiles.push({ path, content: cleaned, redacted: row.redacted || cleaned !== row.content });
       seen.add(path);
     }
@@ -334,7 +340,8 @@ export function parseTaskReplayBundle(value: unknown): TaskReplayBundle {
     runtimeTemplate: raw.runtimeTemplate, runtimeLabel: raw.runtimeTemplate ? RUNTIME_TEMPLATE_META[raw.runtimeTemplate].label : null,
     runtimeCommand: raw.runtimeTemplate ? templateRunDisplay(raw.runtimeTemplate).command : null,
     mode: raw.mode as Turn['mode'], applyPolicy: raw.applyPolicy as Turn['applyPolicy'], state: raw.state as Turn['state'],
-    status: limitedText(raw.status, 100), summary: limitedText(raw.summary, 1600), changedPaths: changedPaths as string[],
+    status: limitedText(raw.status, 100), summary: limitedText(raw.summary, 1600), changedPaths,
+    ...(proposedPaths ? { proposedPaths } : {}),
     validation, validationErrors: errors, ...(raw.sourceFiles !== undefined ? { sourceFiles } : {}),
     ...(raw.skippedSourceFiles !== undefined ? { skippedSourceFiles: raw.skippedSourceFiles as number } : {}),
   };

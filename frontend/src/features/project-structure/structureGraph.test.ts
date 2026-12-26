@@ -5,6 +5,32 @@ import { buildStructureGraph, type ProjectSource } from './structureGraph';
 const sources = (...files: ProjectSource[]) => buildStructureGraph(files);
 
 describe('buildStructureGraph', () => {
+  it('recognizes compact and multiline imports without inventing cycles from comments or strings', () => {
+    const graph = sources(
+      { path: 'main.ts', content: [
+        "// import { old } from './old.js';",
+        "/* export * from './old.js'; */",
+        "const example = \"import('./old.js')\";",
+        "import{real}from'./real.js';",
+        "export type {\n T\n} from './types.js';",
+      ].join('\n') },
+      { path: 'old.ts', content: "import './main.js';" },
+      { path: 'real.ts', content: 'export const real = 1;' },
+      { path: 'types.ts', content: 'export type T = string;' },
+    );
+    expect(graph.edges.filter(edge => edge.from === 'main.ts').map(edge => edge.targetPath))
+      .toEqual(['real.ts', 'types.ts']);
+    expect(graph.cycles).toEqual([]);
+    expect(graph.dynamicImportFiles).toEqual([]);
+  });
+
+  it('keeps other files navigable when a saved source cannot be parsed', () => {
+    const graph = sources({ path: 'bad.ts', content: 'export const a = {' },
+      { path: 'ok.js', content: "import './bad.js';" });
+    expect(graph.edges[0]?.targetPath).toBe('bad.ts');
+    expect(graph.unparsedFiles).toEqual(['bad.ts']);
+  });
+
   it('resolves common relative import and export paths and finds cycles', () => {
     const graph = sources(
       { path: 'src/a.ts', content: "import { b } from './b'; export * from './folder';" },
