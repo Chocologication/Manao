@@ -14,6 +14,7 @@ const MAX_DIRECTORIES = 40;
 const MAX_TREE_ENTRIES = 2000;
 const MAX_DEPTH = 6;
 const MAX_CHANGED_PATHS = 100;
+const MAX_VALIDATION_ERROR_LENGTH = 520;
 const TOKEN = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,255}$/;
 const RUNTIME_IDS: readonly RuntimeTemplateId[] = [
   'java-console', 'java-spring-boot-web', 'python-console', 'python-fastapi-web',
@@ -85,10 +86,10 @@ function validationErrors(data: Validation | undefined): string[] {
   for (const row of rows.slice(0, 30)) {
     if (!row || typeof row !== 'object' || typeof row.message !== 'string') continue;
     const path = typeof row.path === 'string' ? safePath(row.path) : null;
-    const message = limitedText(row.message, 500);
-    if (message) errors.push((path ? path + ': ' : '') + message);
+    const message = limitedText((path ? path + ': ' : '') + row.message, MAX_VALIDATION_ERROR_LENGTH);
+    if (message && message !== path + ':') errors.push(message);
   }
-  const generic = typeof data.error === 'string' ? limitedText(data.error, 500) : '';
+  const generic = typeof data.error === 'string' ? limitedText(data.error, MAX_VALIDATION_ERROR_LENGTH) : '';
   if (generic) errors.push(generic);
   return [...new Set(errors)].slice(0, 30);
 }
@@ -295,8 +296,8 @@ export function parseTaskReplayBundle(value: unknown): TaskReplayBundle {
   });
   if (changedPaths.length !== parsedChangedPaths.length) throw new Error('Invalid replay paths');
   const errors = raw.validationErrors.map(item => {
-    if (typeof item !== 'string' || item.length > 520) throw new Error('Invalid replay errors');
-    return limitedText(item, 500);
+    if (typeof item !== 'string' || item.length > MAX_VALIDATION_ERROR_LENGTH) throw new Error('Invalid replay errors');
+    return limitedText(item, MAX_VALIDATION_ERROR_LENGTH);
   }).filter(Boolean);
   let validation: TaskReplayBundle['validation'] = null;
   if (raw.validation !== null) {

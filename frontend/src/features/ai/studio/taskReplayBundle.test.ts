@@ -63,6 +63,22 @@ describe('taskReplayBundle', () => {
     })).toThrow(/source file/i);
   });
 
+  it('round-trips a path-prefixed validation error within the shared length limit', () => {
+    const turn = makeTurn({
+      applyPolicy: 'REVIEW', state: 'REVIEW',
+      application: {
+        state: 'COMPLETED', requestId: 'apply-1', hunkIds: [], workspaceRevision: 'rev-1',
+        validation: { errors: [{ path: 'src/calculator/example.py', message: 'x'.repeat(500) }] },
+      },
+    });
+    const bundle = createTaskReplayBundle({ projectId: 'project-123', turn });
+    expect(bundle.validationErrors[0]).toHaveLength(520);
+    expect(bundle.validationErrors[0]).toMatch(/^src\/calculator\/example\.py: x+…$/);
+    const parsed = parseTaskReplayBundle(JSON.parse(JSON.stringify(bundle)));
+    expect(parsed.validationErrors).toEqual(bundle.validationErrors);
+    expect(() => parseTaskReplayBundle({ ...bundle, validationErrors: ['x'.repeat(521)] })).toThrow(/errors/);
+  });
+
   it('reads source files only when every response matches the task revision and redacts credential lines', async () => {
     vi.mocked(listDirectory)
       .mockResolvedValueOnce(tree('', [{ path: 'src', kind: 'directory', name: 'src', sizeBytes: null }]) as never)

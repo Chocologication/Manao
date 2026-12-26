@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { getFileContent, getFileMetadata, listDirectory } from '@/api/fileApi';
+import { readWithProjectBusyRetry } from '@/api/projectBusyRetry';
 import type { ProjectDirectoryPath, ProjectRelativePath, WorkspaceRevision } from '@/contracts/file';
 import { useWorkspaceSession } from '@/features/editor/workspaceSession';
 import { parseProjectRelativePath } from '@/features/files/pathPolicy';
@@ -10,7 +11,6 @@ import './ProjectStructurePanel.css';
 const MAX_SOURCE_FILES = 100;
 const MAX_SOURCE_BYTES = 1024 * 1024;
 const MAX_DIRECTORY_REQUESTS = 32;
-const MAX_CONCURRENT_FILE_READS = 5;
 const SKIPPED_DIRECTORIES = new Set([
   '.git', '.next', '.turbo', 'build', 'coverage', 'dist', 'node_modules',
 ]);
@@ -36,30 +36,11 @@ function requireCurrentRevision(expected: WorkspaceRevision, actual: WorkspaceRe
 
 class RevisionChangedError extends Error {}
 
-async function mapBounded<Input, Output>(
-  input: readonly Input[],
-  concurrency: number,
-  signal: AbortSignal,
-  map: (value: Input) => Promise<Output>,
-): Promise<Output[]> {
-  const output = new Array<Output>(input.length);
-  let failed = false;
-  let nextIndex = 0;
-  const runWorker = async () => {
-    while (!failed) {
-      throwIfAborted(signal);
-      const index = nextIndex++;
-      if (index >= input.length) return;
-      try {
-        output[index] = await map(input[index]!);
-      } catch (error) {
-        failed = true;
-        throw error;
-      }
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(concurrency, input.length) }, runWorker));
-  return output;
+function readSource<T>(signal: AbortSignal, read: () => Promise<T>): Promise<T> {
+  return readWithProjectBusyRetry(() => {
+    throwIfAborted(signal);
+    return read();
+  });
 }
 
 async function readProjectSources(projectId: string, signal: AbortSignal): Promise<LoadedProjectSources> {
@@ -78,7 +59,7 @@ async function readProjectSources(projectId: string, signal: AbortSignal): Promi
     const directory = queue.shift()!;
     if (visited.has(directory)) continue;
     visited.add(directory);
-    const tree = await listDirectory(projectId, directory, signal);
+    const tree = await readSource(signal, () => listDirectory(projectId, directory, signal));
     if (expectedRevision === null) expectedRevision = tree.workspaceRevision;
     else requireCurrentRevision(expectedRevision, tree.workspaceRevision);
     for (const entry of tree.entries.slice().sort((left, right) => left.path.localeCompare(right.path))) {
@@ -108,32 +89,20 @@ async function readProjectSources(projectId: string, signal: AbortSignal): Promi
   }
   if (expectedRevision === null) throw new Error('项目文件列表为空，无法分析结构。');
 
-  const metadata = await mapBounded(candidatePaths, MAX_CONCURRENT_FILE_READS, signal, async (path) => {
-    const file = await getFileMetadata(projectId, path, signal);
-    return { path, sizeBytes: file.sizeBytes, blocked: file.renderMode === 'BLOCKED' };
-  });
-  const eligible: typeof metadata = [];
-  let reservedBytes = 0;
-  for (const file of metadata) {
-    if (file.blocked || file.sizeBytes > MAX_SOURCE_BYTES - reservedBytes) {
+  // Directory, metadata and content reads share the backend's exclusive project lock.
+  const sources: ProjectSource[] = [];
+  const encoder = new TextEncoder();
+  let consumedBytes = 0;
+  for (const path of candidatePaths) {
+    const file = await readSource(signal, () => getFileMetadata(projectId, path, signal));
+    if (file.renderMode === 'BLOCKED' || file.sizeBytes > MAX_SOURCE_BYTES - consumedBytes) {
       discoveryLimited = true;
       continue;
     }
-    reservedBytes += file.sizeBytes;
-    eligible.push(file);
-  }
-
-  const contents = await mapBounded(eligible, MAX_CONCURRENT_FILE_READS, signal, async (file) => {
-    const content = await getFileContent(projectId, file.path, signal);
-    requireCurrentRevision(expectedRevision, content.workspaceRevision);
-    return content;
-  });
-
-  const sources: ProjectSource[] = [];
-  let consumedBytes = 0;
-  for (const content of contents) {
+    const content = await readSource(signal, () => getFileContent(projectId, path, signal));
     throwIfAborted(signal);
-    const actualBytes = new TextEncoder().encode(content.content).byteLength;
+    requireCurrentRevision(expectedRevision, content.workspaceRevision);
+    const actualBytes = encoder.encode(content.content).byteLength;
     if (actualBytes > MAX_SOURCE_BYTES - consumedBytes) {
       discoveryLimited = true;
       continue;

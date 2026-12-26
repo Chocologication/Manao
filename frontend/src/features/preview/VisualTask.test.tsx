@@ -71,4 +71,26 @@ describe('VisualTask static preview', () => {
     expect(screen.getByRole('button', { name: '重试' })).toBeEnabled();
     expect(onPrepare).not.toHaveBeenCalled();
   });
+
+  it('does not attach the editor HTML path to a running preview without a source map', async () => {
+    const onPrepare = vi.fn(() => null);
+    render(<VisualTask projectId="prj-alice-web" revision="rev-1"
+      run={{ id: 'run-1', url: 'https://preview.example.test/app' }} activePath="about.html"
+      disabled={false} onPrepare={onPrepare} />);
+    fireEvent.click(screen.getByRole('button', { name: '点选网页中的元素' }));
+    const frame = await screen.findByTitle('独立来源的项目预览') as HTMLIFrameElement;
+    const start = screen.getByRole('button', { name: '开始选取' });
+    const post = vi.spyOn(frame.contentWindow!, 'postMessage');
+    fireEvent.click(start);
+    const message = post.mock.calls.at(-1)?.[0] as { sessionId: string };
+    act(() => window.dispatchEvent(new MessageEvent('message', {
+      source: frame.contentWindow, origin: 'https://preview.example.test',
+      data: { ...selection, sessionId: message.sessionId },
+    })));
+    await waitFor(() => expect(onPrepare).toHaveBeenCalledTimes(1));
+    expect(onPrepare).toHaveBeenCalledWith(expect.objectContaining({ path: null }));
+    expect(onPrepare).toHaveBeenCalledWith(expect.objectContaining({
+      context: expect.not.stringContaining('about.html'),
+    }));
+  });
 });

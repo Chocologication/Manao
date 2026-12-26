@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildStructureGraph, type ProjectSource } from './structureGraph';
 
@@ -31,6 +32,25 @@ describe('buildStructureGraph', () => {
       'package',
     ]);
     expect(graph.edges.every((edge) => edge.targetPath === null)).toBe(true);
+  });
+
+  it.each(['console', 'web'])('links both entry points in the TypeScript %s template to app.ts', template => {
+    const root = '../backend/src/main/resources/workspace-template-node-typescript-' + template;
+    const graph = buildStructureGraph(['src/main.ts', 'src/app.test.ts', 'src/app.ts'].map(path => ({
+      path, content: readFileSync(root + '/' + path, 'utf8'),
+    })));
+    expect(graph.edges.filter(edge => edge.specifier === './app.js')).toEqual([
+      { from: 'src/main.ts', specifier: './app.js', kind: 'relative', targetPath: 'src/app.ts' },
+      { from: 'src/app.test.ts', specifier: './app.js', kind: 'relative', targetPath: 'src/app.ts' },
+    ]);
+  });
+
+  it('prefers an exact match and respects module-specific extensions', () => {
+    const graph = sources(
+      { path: 'main.ts', content: "import './a.js'; import './b.mjs'; import './c.cjs'; import './d.jsx'; import './e.mjs';" },
+      ...['a.ts', 'a.js', 'b.mts', 'c.cts', 'd.tsx', 'e.cts'].map(path => ({ path, content: '' })),
+    );
+    expect(graph.edges.map(edge => edge.targetPath)).toEqual(['a.js', 'b.mts', 'c.cts', 'd.tsx', null]);
   });
 
   it('marks dynamic imports and resolves only literal paths', () => {

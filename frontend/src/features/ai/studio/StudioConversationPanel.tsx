@@ -409,7 +409,7 @@ function TurnMessage({ turn, userId, projectId, runtimeTemplate, currentRevision
       {!archiveReply && answer}
       {!reply && !taskEvidence && (active ? <div className="studio-generating" role="status"><span /><span /><span /><small>{turn.state === 'STOPPING' ? '正在确认停止…' : '正在准备回复…'}</small></div> : <p className="studio-muted">没有生成回复内容。</p>)}
       {error && <p className="studio-error" role="alert">{error} <code>{turn.error}</code></p>}
-      {taskEvidence && <TaskOutcome turn={turn} projectId={projectId} runtimeTemplate={runtimeTemplate} onBusy={onBusy} build={buildData} loading={!!lastBuild && build.isPending}
+      {taskEvidence && <TaskOutcome turn={turn} userId={userId} projectId={projectId} runtimeTemplate={runtimeTemplate} onBusy={onBusy} build={buildData} loading={!!lastBuild && build.isPending}
         buildError={!!lastBuild && build.isError} currentRevision={currentRevision} onRetryBuild={() => { void build.refetch(); }}
         onRepair={repair} teamTaskTitle={teamTaskTitle} disabled={applying} rollbackBlocked={blocked}
         runAction={onOpenRunPanel && canOpenRun && <TaskRun onOpenRunPanel={onOpenRunPanel} disabled={blocked || applying} />}>

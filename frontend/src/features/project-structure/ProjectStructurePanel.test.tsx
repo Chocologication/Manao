@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiRequestError } from '@/api/ApiRequestError';
 import {
   getFileContent,
   getFileMetadata,
@@ -153,6 +154,38 @@ describe('ProjectStructurePanel', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('分析期间项目文件发生变化');
     expect(screen.queryByRole('list')).not.toBeInTheDocument();
+  });
+
+  it('serializes file reads and retries a transient project lock conflict', async () => {
+    let activeReads = 0;
+    let maxActiveReads = 0;
+    const read = async <T,>(value: T) => {
+      activeReads += 1;
+      maxActiveReads = Math.max(maxActiveReads, activeReads);
+      await new Promise(resolve => setTimeout(resolve, 5));
+      activeReads -= 1;
+      return value;
+    };
+    vi.mocked(getFileMetadata)
+      .mockRejectedValueOnce(new ApiRequestError(409, {
+        code: 'PROJECT_BUSY', message: 'busy', traceId: 'structure-lock-test',
+      }))
+      .mockImplementation((_projectId, path) => read({
+        path, name: path.slice(path.lastIndexOf('/') + 1), sizeBytes: 25,
+        mediaType: 'text/typescript', encoding: 'UTF-8', language: 'typescript',
+        renderMode: 'MONACO_TEXT', blockReason: null,
+      }));
+    vi.mocked(getFileContent).mockImplementation((_projectId, path) => read({
+      path, content: path.endsWith('app.ts') ? "import './view';" : 'export const view = true;',
+      workspaceRevision: parseWorkspaceRevision('structure-rev-1'),
+    }));
+    renderPanel();
+    fireEvent.click(screen.getByRole('button', { name: '项目结构' }));
+
+    expect(await screen.findByRole('button', { name: '相对依赖 → src/view.ts' })).toBeInTheDocument();
+    expect(maxActiveReads).toBe(1);
+    expect(getFileMetadata).toHaveBeenCalledTimes(3);
+    expect(getFileContent).toHaveBeenCalledTimes(2);
   });
 
   it('skips dependency directories and hides file content after graph analysis', async () => {

@@ -71,18 +71,29 @@ function normalizeRelativeSpecifier(from: string, specifier: string): string | n
   return segments.join('/');
 }
 
+// TypeScript templates import the emitted JS filename even when only source exists.
+const SOURCE_EXTENSIONS: Record<string, readonly string[]> = {
+  '.js': ['.ts', '.tsx'],
+  '.jsx': ['.tsx', '.ts'],
+  '.mjs': ['.mts'],
+  '.cjs': ['.cts'],
+};
+
 function resolveRelative(from: string, specifier: string, knownPaths: Set<string>): string | null {
   const base = normalizeRelativeSpecifier(from, specifier);
-  if (base === null) return null;
-  const candidates = /\.[cm]?[jt]sx?$/i.test(base)
-    ? [base]
-    : [
-        base,
-        ...['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs'].map((ext) => base + ext),
-        ...['index.ts', 'index.tsx', 'index.mts', 'index.cts', 'index.js', 'index.jsx'].map(
-          (name) => base + '/' + name,
-        ),
-      ];
+  if (base === null || knownPaths.has(base)) return base;
+  const extension = base.match(SOURCE_PATH_PATTERN)?.[0];
+  if (extension) {
+    const stem = base.slice(0, -extension.length);
+    const candidates = SOURCE_EXTENSIONS[extension.toLowerCase()] ?? [];
+    return candidates.map(ext => stem + ext).find(path => knownPaths.has(path)) ?? null;
+  }
+  const candidates = [
+    ...['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs'].map((ext) => base + ext),
+    ...['index.ts', 'index.tsx', 'index.mts', 'index.cts', 'index.js', 'index.jsx'].map(
+      (name) => base + '/' + name,
+    ),
+  ];
   return candidates.find((candidate) => knownPaths.has(candidate)) ?? null;
 }
 

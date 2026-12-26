@@ -121,7 +121,9 @@ function PickerDialog({ projectId, source, onPrepare, onClose }: Pick<Props, 'pr
 
 export function VisualTask({ projectId, revision, run, runtimeTemplate, activePath, disabled, onPrepare }: Props) {
   const [source, setSource] = useState<Source | null>(null);
-  const path = activePath && /\.html?$/i.test(activePath) ? activePath :
+  // A running app may render a different HTML entry point than the editor's active file.
+  // Without an explicit source map, send only page location to Studio.
+  const path = run ? null : activePath && /\.html?$/i.test(activePath) ? activePath :
     runtimeTemplate === 'node-javascript-web' ? 'src/index.html' : null;
   const hint = !run && !path ? '请打开一个 HTML 文件，或启动支持点选的网页项目。'
     : disabled || !revision ? '请先保存文件并等待当前操作结束。' : '点选网页中的元素';

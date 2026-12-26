@@ -11,6 +11,7 @@ const bounded = (text: string, limit: number) => text.length > limit ? `${text.s
 
 type Props = {
   turn: Turn;
+  userId?: string;
   projectId: string;
   runtimeTemplate?: RuntimeTemplateId;
   onBusy?(pending: boolean, confirmed?: boolean): void;
@@ -58,7 +59,7 @@ function resultSentence(evidence: TaskEvidence, pending: boolean, buildError: bo
   return `${change}，${tests - skipped} 项测试通过${skipped ? `，${skipped} 项跳过` : ''}。`;
 }
 
-export function TaskOutcome({ turn, projectId, runtimeTemplate, onBusy, rollbackBlocked, build, loading, onRetryBuild, buildError, currentRevision, onRepair, onQuiz, onPractice, teamTaskTitle, children, runAction, disabled }: Props) {
+export function TaskOutcome({ turn, userId, projectId, runtimeTemplate, onBusy, rollbackBlocked, build, loading, onRetryBuild, buildError, currentRevision, onRepair, onQuiz, onPractice, teamTaskTitle, children, runAction, disabled }: Props) {
   const [copyState, setCopyState] = useState<{ report: string; failed: boolean }>();
   const [learning, setLearning] = useState<'quiz' | 'practice' | null>(null);
   const [practiceCopied, setPracticeCopied] = useState(false);
@@ -137,7 +138,7 @@ export function TaskOutcome({ turn, projectId, runtimeTemplate, onBusy, rollback
         </li>)}</ol>
         {toolSteps.length > 12 && <p>另有 {toolSteps.length - 12} 个步骤</p>}
       </div>}
-      <TurnRollback projectId={projectId} turn={turn} currentRevision={currentRevision} disabled={disabled || !!rollbackBlocked} onBusy={onBusy} />
+      <TurnRollback userId={userId} projectId={projectId} turn={turn} currentRevision={currentRevision} disabled={disabled || !!rollbackBlocked} onBusy={onBusy} />
     </details>
     <div className="studio-outcome-actions">
       {runAction}
