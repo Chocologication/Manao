@@ -506,6 +506,22 @@ export function createTeamHandlers({ authorize, parseRuntimeFromBody }: Options)
         },
       });
     })),
+    http.get(materialPath + '/preview-content', route(({ teamId, user, params }) => {
+      const team = requireTeam(teamId, user.id);
+      requireActive(team);
+      const { view, bytes } = requireMaterial(team, String(params.materialId));
+      if (!/\.(pdf|jpe?g)$/i.test(view.filename)) {
+        throw new MockTeamError('TEAM_MATERIAL_PREVIEW_UNSUPPORTED', 422);
+      }
+      return new HttpResponse(bytes, {
+        headers: {
+          ...noStore,
+          'Content-Type': 'application/vnd.manao.material-preview',
+          'Content-Length': String(bytes.byteLength),
+          'X-Content-Type-Options': 'nosniff',
+        },
+      });
+    })),
     http.get(materialPath + '/preview', route(({ teamId, user, params }) => {
       const team = requireTeam(teamId, user.id);
       requireActive(team);

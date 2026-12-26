@@ -139,7 +139,7 @@ export class TeamMaterialValidationError extends Error {
   readonly code: TeamMaterialValidationCode;
 
   constructor(code: TeamMaterialValidationCode) {
-    super(code === 'TEAM_MATERIAL_TOO_LARGE' ? '资料大小不能超过 8 MiB' : '请选择 JPG、PDF、DOCX 或 XLSX 文件');
+    super(code === 'TEAM_MATERIAL_TOO_LARGE' ? '资料大小不能超过 8 MiB' : '请选择 JPG、JPEG、PDF、DOCX 或 XLSX 文件');
     this.name = 'TeamMaterialValidationError';
     this.code = code;
   }
@@ -172,6 +172,20 @@ export async function getTeamMaterialPreview(
   return parseTeamMaterialStructuredPreview(payload);
 }
 
+export const TEAM_MATERIAL_PREVIEW_CONTENT_TYPE = 'application/vnd.manao.material-preview';
+
+export function fetchTeamMaterialPreviewBytes(
+  teamId: string,
+  materialId: string,
+  signal?: AbortSignal,
+): Promise<Uint8Array> {
+  return getHttpClient().requestBinary(`${materialUrl(teamId, materialId)}/preview-content`, {
+    accept: TEAM_MATERIAL_PREVIEW_CONTENT_TYPE,
+    signal,
+    requireCurrentSession: true,
+  });
+}
+
 export function fetchTeamMaterialBlob(
   teamId: string,
   materialId: string,
@@ -182,6 +196,7 @@ export function fetchTeamMaterialBlob(
     fallbackName,
     signal,
     requireCurrentSession: true,
+    rejectEmpty: true,
   });
 }
 

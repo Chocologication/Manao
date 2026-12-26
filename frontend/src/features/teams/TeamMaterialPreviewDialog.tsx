@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type SyntheticEvent } from 'react';
-import { Download, ExternalLink, Minus, Plus, RotateCcw, X } from 'lucide-react';
-import { fetchTeamMaterialBlob, getTeamMaterialPreview } from '@/api/teamApi';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, useSyncExternalStore, type SyntheticEvent } from 'react';
+import { Download, Minus, Plus, RotateCcw, X } from 'lucide-react';
+import { fetchTeamMaterialBlob, fetchTeamMaterialPreviewBytes, getTeamMaterialPreview } from '@/api/teamApi';
 import { InlineAlert } from '@/components/feedback/InlineAlert';
 import { Button } from '@/components/ui/button';
 import { authSession } from '@/app/appRuntime';
@@ -11,10 +11,13 @@ import {
 } from '@/runtime/teamMaterialObjectUrls';
 import { teamErrorMessage } from './teamPresentation';
 
+const TeamMaterialPdfViewer = lazy(() => import('./TeamMaterialPdfViewer'));
+
 type PreviewKind = 'image' | 'pdf' | 'structured';
 
 type PreviewContent =
-  | { kind: 'image' | 'pdf'; url: string; filename: string }
+  | { kind: 'image'; url: string; filename: string }
+  | { kind: 'pdf'; bytes: Uint8Array; filename: string }
   | { kind: 'structured'; data: TeamMaterialStructuredPreview };
 
 const getInitialSession = () => authSession.getSnapshot();
@@ -206,17 +209,21 @@ export function TeamMaterialPreviewDialog({
           const preview = await getTeamMaterialPreview(teamId, material.id, controller.signal);
           if (!isCurrent()) return;
           setContent({ kind, data: preview });
-        } else {
-          const response = await fetchTeamMaterialBlob(teamId, material.id, material.filename, controller.signal);
+        } else if (kind === 'pdf') {
+          const bytes = await fetchTeamMaterialPreviewBytes(teamId, material.id, controller.signal);
           if (!isCurrent()) return;
-          const blob = kind === 'pdf' ? new Blob([response.blob], { type: 'application/pdf' }) : response.blob;
+          setContent({ kind: 'pdf', bytes, filename: material.filename });
+        } else {
+          const bytes = await fetchTeamMaterialPreviewBytes(teamId, material.id, controller.signal);
+          if (!isCurrent()) return;
+          const blob = new Blob([bytes.slice()], { type: material.mediaType || 'image/jpeg' });
           const url = createTeamMaterialObjectUrl(blob);
           objectUrl.current = url;
           if (!isCurrent()) {
             revokePreviewUrl();
             return;
           }
-          setContent({ kind, url, filename: response.filename });
+          setContent({ kind: 'image', url, filename: material.filename });
         }
       } catch (error) {
         if (isCurrent()) setError(teamErrorMessage(error, '无法加载该资料预览，请稍后重试。'));
@@ -259,9 +266,19 @@ export function TeamMaterialPreviewDialog({
     const controller = new AbortController();
     downloadController.current = controller;
     try {
-      if (content?.kind === 'image' || content?.kind === 'pdf') {
+      if (content?.kind === 'image') {
         if (authSession.getSnapshot() !== session || currentTeamId.current !== teamId || currentMaterialId.current !== material.id) return;
         triggerDownload(content.url, content.filename);
+        return;
+      }
+      if (content?.kind === 'pdf') {
+        if (authSession.getSnapshot() !== session || currentTeamId.current !== teamId || currentMaterialId.current !== material.id) return;
+        const url = createTeamMaterialObjectUrl(new Blob([content.bytes.slice()], { type: 'application/pdf' }));
+        try {
+          triggerDownload(url, content.filename);
+        } finally {
+          revokeTeamMaterialObjectUrl(url);
+        }
         return;
       }
       const response = await fetchTeamMaterialBlob(teamId, material.id, material.filename, controller.signal);
@@ -300,21 +317,16 @@ export function TeamMaterialPreviewDialog({
       <header className="flex shrink-0 items-center justify-between gap-3 border-b px-4 py-3">
         <h2 id="team-material-preview-title" className="min-w-0 flex-1 break-all text-base font-semibold">预览 {material.filename}</h2>
         <div className="flex shrink-0 items-center gap-2">
-          {content?.kind === 'image' && (
+          {(content?.kind === 'image' || content?.kind === 'pdf') && (
             <>
-              <Button variant="outline" size="sm" aria-label="缩小图片" disabled={zoom <= 50}
+              <Button variant="outline" size="sm" aria-label={content.kind === 'image' ? '缩小图片' : '缩小 PDF'} disabled={zoom <= 50}
                 onClick={() => setZoom((value) => Math.max(50, value - 25))}><Minus /></Button>
               <span aria-live="polite" className="min-w-12 text-center text-sm">{zoom}%</span>
-              <Button variant="outline" size="sm" aria-label="放大图片" disabled={zoom >= 300}
+              <Button variant="outline" size="sm" aria-label={content.kind === 'image' ? '放大图片' : '放大 PDF'} disabled={zoom >= 300}
                 onClick={() => setZoom((value) => Math.min(300, value + 25))}><Plus /></Button>
               <Button variant="outline" size="sm" aria-label="重置缩放" disabled={zoom === 100}
                 onClick={() => setZoom(100)}><RotateCcw /></Button>
             </>
-          )}
-          {content?.kind === 'pdf' && (
-            <Button variant="outline" size="sm" onClick={() => window.open(content.url, '_blank', 'noopener,noreferrer')}>
-              <ExternalLink />新窗口打开 PDF
-            </Button>
           )}
           <Button variant="outline" size="sm" disabled={loading || downloadPending} onClick={() => void downloadMaterial()}>
             <Download />{downloadPending ? '正在下载…' : '下载资料'}
@@ -338,8 +350,23 @@ export function TeamMaterialPreviewDialog({
         </div>
       )}
       {content?.kind === 'pdf' && (
-        <iframe title={`PDF 预览：${material.filename}`} src={content.url}
-          className="h-[75vh] min-h-[420px] w-full rounded border border-border bg-white" />
+        <Suspense
+          fallback={
+            <p role="status" aria-label="正在初始化 PDF 渲染器" className="p-5 text-sm text-muted-foreground">
+              正在初始化 PDF 渲染器…
+            </p>
+          }
+        >
+          <TeamMaterialPdfViewer
+            bytes={content.bytes}
+            filename={content.filename}
+            zoom={zoom}
+            onRenderError={(message) => {
+              setContent(null);
+              setError(message);
+            }}
+          />
+        </Suspense>
       )}
       {content?.kind === 'structured' && (
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">

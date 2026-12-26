@@ -79,7 +79,7 @@ export function TeamMaterials({ teamId, materials, canManage = false, taskId, ta
       {canManage && (
         <form className="flex flex-wrap items-end gap-3" onSubmit={submit}>
           <label className={teamField}>选择资料文件
-            <Input ref={input} type="file" accept=".jpg,.jpeg,.pdf,.docx,.xlsx" disabled={upload.isPending}
+            <Input ref={input} type="file" accept=".jpg,.jpeg,image/jpeg,.pdf,.docx,.xlsx" disabled={upload.isPending}
               onChange={(event) => {
                 upload.reset();
                 setValidationError(null);

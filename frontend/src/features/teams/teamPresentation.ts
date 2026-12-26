@@ -18,11 +18,11 @@ const errorMessages: Partial<Record<ApiErrorCode, string>> = {
   TEAM_INVITATION_NOT_PENDING: '该邀请已被处理。',
   TEAM_TASK_NOT_FOUND: '该任务已不可用。',
   TEAM_MATERIAL_NOT_FOUND: '该资料已不可用。',
-  TEAM_MATERIAL_UNSUPPORTED: '文件格式不受支持，或内容与扩展名不符。',
+  TEAM_MATERIAL_UNSUPPORTED: '文件格式不受支持，或内容与扩展名不符。仅支持真实 JPG/JPEG、PDF、DOCX 或 XLSX（如从网页保存或直接修改后缀的 PNG/WebP，请重新导出为 JPG）。',
   TEAM_MATERIAL_PREVIEW_UNSUPPORTED: '此资料格式暂不支持预览。',
   TEAM_MATERIAL_TOO_LARGE: '单份资料不能超过 8 MiB。',
   TEAM_MATERIAL_QUOTA_EXCEEDED: '团队资料已达到存储配额。',
-  TEAM_MATERIAL_PARSE_FAILED: '无法读取文件内容，请检查文件是否完整。',
+  TEAM_MATERIAL_PARSE_FAILED: '无法读取文件内容，请检查文件是否完整或图片分辨率是否超出上限。',
   TEAM_MATERIAL_PARSER_BUSY: '资料处理繁忙，请稍后重试。',
 };
 

@@ -136,6 +136,25 @@ it('loads and strictly parses the DOCX/XLSX structured preview response', async 
   expect(new Headers(fetchImpl.mock.calls[0]?.[1]?.headers).get('Authorization')).toBe('Bearer member-token');
 });
 
+it('fetches binary preview bytes from preview-content with the custom preview Accept header', async () => {
+  const fetchImpl = installFetch(new Response(new Uint8Array([37, 80, 68, 70]), {
+    headers: { 'Content-Type': api.TEAM_MATERIAL_PREVIEW_CONTENT_TYPE },
+  }));
+  const signal = new AbortController().signal;
+
+  const bytes = await api.fetchTeamMaterialPreviewBytes('team-1', 'material-1', signal);
+
+  expect(Array.from(bytes)).toEqual([37, 80, 68, 70]);
+  expect(fetchImpl).toHaveBeenCalledExactlyOnceWith(
+    '/api/v1/teams/team-1/materials/material-1/preview-content',
+    expect.objectContaining({ method: 'GET', signal }),
+  );
+  expect(new Headers(fetchImpl.mock.calls[0]?.[1]?.headers).get('Accept')).toBe(
+    api.TEAM_MATERIAL_PREVIEW_CONTENT_TYPE,
+  );
+  expect(new Headers(fetchImpl.mock.calls[0]?.[1]?.headers).get('Authorization')).toBe('Bearer member-token');
+});
+
 it('fetches a preview blob with current-session guarding and a fallback filename', async () => {
   const fetchImpl = installFetch(new Response('pdf bytes', {
     headers: { 'Content-Disposition': 'attachment; filename="guide.pdf"' },

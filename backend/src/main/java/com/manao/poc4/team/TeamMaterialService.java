@@ -19,9 +19,12 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 public final class TeamMaterialService {
+    private static final Logger LOG = LoggerFactory.getLogger(TeamMaterialService.class);
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final String MATERIAL_VIEWS = """
         SELECT id, team_id, team_task_id, uploaded_by, filename, media_type, size_bytes, sha256,
@@ -59,6 +62,8 @@ public final class TeamMaterialService {
         try (var stream = content.open()) {
             bytes = stream.readNBytes(maxUploadBytes() + 1);
         } catch (IOException exception) {
+            LOG.warn("team material rejected: code=TEAM_MATERIAL_PARSE_FAILED sizeBytes={} reason=upload stream read failed ({})",
+                size, exception.getClass().getSimpleName());
             throw error("TEAM_MATERIAL_PARSE_FAILED", 422);
         }
         requireSize(bytes.length);
@@ -78,6 +83,8 @@ public final class TeamMaterialService {
         if (parsed.text().length() > DocumentParserSupport.MAX_TEXT
             || DocumentParserSupport.utf8Length(parsed.text()) > DocumentParserSupport.MAX_TEXT * 3
             || (preview != null && DocumentParserSupport.utf8Length(preview) > parsed.format().maxPreviewBytes)) {
+            LOG.warn("team material rejected: code=TEAM_MATERIAL_PARSE_FAILED sizeBytes={} reason=extracted text or preview exceeded bounds",
+                bytes.length);
             throw error("TEAM_MATERIAL_PARSE_FAILED", 422);
         }
         String id = UUID.randomUUID().toString();
@@ -215,11 +222,14 @@ public final class TeamMaterialService {
 
     private static String cleanFilename(String original) {
         if (original == null) {
+            LOG.warn("team material rejected: code=TEAM_MATERIAL_UNSUPPORTED reason=missing filename");
             throw error("TEAM_MATERIAL_UNSUPPORTED", 422);
         }
         String filename = original.replace('\\', '/');
         filename = filename.substring(filename.lastIndexOf('/') + 1).replaceAll("\\p{Cntrl}", "_").strip();
         if (filename.isBlank() || filename.length() > 255) {
+            LOG.warn("team material rejected: code=TEAM_MATERIAL_UNSUPPORTED reason=invalid filename length {}",
+                filename.length());
             throw error("TEAM_MATERIAL_UNSUPPORTED", 422);
         }
         return filename;

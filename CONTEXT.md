@@ -48,3 +48,21 @@ _Avoid_: 清空数据库、删除项目。
 
 **删除项目（Delete project）**：用户明确请求永久回收该项目及其关联资源和数据的操作；未完成的回收不能报告为已删除。
 _Avoid_: 停止、归档。
+
+**团队（Team）**：由一名队长创建、容纳多名已注册成员的协作容器，状态仅包含 `ACTIVE` 与 `DISBANDING`。
+_Avoid_: 将团队与集群 `namespace` 绑定或混用。
+
+**团队成员（TeamMember）**：用户与团队之间的归属关系，角色为 `CAPTAIN`（队长）或 `MEMBER`（队员），成员状态为 `ACTIVE` 或 `REMOVING`。
+_Avoid_: 引入或等同于全局 RBAC 角色体系。
+
+**团队邀请（TeamInvitation）**：队长向已注册且启用账号发出的显式加入邀请，状态包含 `PENDING`、`ACCEPTED`、`DECLINED` 与 `CANCELLED`。
+_Avoid_: 静默强拉进团。
+
+**团队任务（TeamTask）**：队长在团队内发布的任务要求，创建时永久锁定一个平台内置 `RuntimeTemplate` ID。
+_Avoid_: 命名为 `AgentTask` 或 `Task`，或与编程任务混用。
+
+**团队资料（TeamMaterial）**：队长上传供团队共享的二进制文件（首版 `.jpg`/`.pdf`/`.docx`/`.xlsx`），可归属整个团队或关联某个 `TeamTask`。
+_Avoid_: 把团队资料称为工作区文件或 Run 产物。
+
+**团队项目（Team project）**：归属团队与具体 `TeamTask` 的普通用户项目（`Project`），其所有者仍为实际创建者（队员或队长本人）。
+_Avoid_: 另造第二套项目或容器体系。

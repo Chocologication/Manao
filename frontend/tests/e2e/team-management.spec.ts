@@ -143,12 +143,20 @@ async function expectMaterialPreview(page: Page, file: (typeof files)[number], c
     await preview.getByRole('button', { name: '重置缩放', exact: true }).click();
     await expect(preview.getByText('100%', { exact: true })).toBeVisible();
   } else if (file.name.endsWith('.pdf')) {
-    const frame = preview.getByTitle(`PDF 预览：${file.name}`);
-    await expect(frame).toBeVisible();
-    await expect.poll(() => frame.getAttribute('src')).toMatch(/^blob:/);
-    const bounds = await frame.boundingBox();
-    expect(bounds?.height ?? 0).toBeGreaterThanOrEqual(420);
-    await expect(preview.getByRole('button', { name: /新窗口打开 PDF/ })).toBeVisible();
+    const region = preview.getByRole('region', { name: `PDF 预览：${file.name}`, exact: true });
+    await expect(region).toBeVisible();
+    await expect(preview.locator('iframe')).toHaveCount(0);
+    await expect(region.getByText('第 1 / 1 页', { exact: true })).toBeVisible();
+    const canvas = region.locator('canvas').first();
+    await expect(canvas).toBeVisible();
+    await expect(canvas).toHaveAttribute('data-rendered', 'true');
+    const bounds = await canvas.boundingBox();
+    expect(bounds?.width ?? 0).toBeGreaterThan(0);
+    expect(bounds?.height ?? 0).toBeGreaterThan(0);
+    await preview.getByRole('button', { name: '放大 PDF', exact: true }).click();
+    await expect(preview.getByText('125%', { exact: true })).toBeVisible();
+    await preview.getByRole('button', { name: '重置缩放', exact: true }).click();
+    await expect(preview.getByText('100%', { exact: true })).toBeVisible();
     await expect(preview.getByRole('button', { name: '下载资料', exact: true })).toBeVisible();
   } else if (file.name.endsWith('.docx')) {
     await expect(preview.locator('p.whitespace-pre-wrap')).toHaveCount(1);
@@ -317,9 +325,12 @@ test('team lifecycle in two Chromium sessions (Mock API and WebSocket)', async (
         } else if (file.name.endsWith('.jpg')) {
           await expect.poll(() => preview.getByRole('img', { name: file.name }).evaluate((element) => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
         } else {
-          const frame = preview.getByTitle(`PDF 预览：${file.name}`);
-          await expect.poll(() => frame.getAttribute('src')).toMatch(/^blob:/);
-          await expect(preview.getByRole('button', { name: /新窗口打开 PDF/ })).toBeVisible();
+          const region = preview.getByRole('region', { name: `PDF 预览：${file.name}`, exact: true });
+          await expect(region).toBeVisible();
+          await expect(preview.locator('iframe')).toHaveCount(0);
+          const canvas = region.locator('canvas').first();
+          await expect(canvas).toHaveAttribute('data-rendered', 'true');
+          await expect(preview.getByRole('button', { name: '下载资料', exact: true })).toBeVisible();
         }
         if (index === files.length - 1) {
           await preview.press('Escape');

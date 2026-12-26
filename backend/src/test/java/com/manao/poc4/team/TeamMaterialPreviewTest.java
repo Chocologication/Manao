@@ -124,6 +124,18 @@ class TeamMaterialPreviewTest {
     }
 
     @Test
+    void previewContentEnforcesTeamScopeAndRejectsNonMember() throws Exception {
+        String contentPath = "/api/v1/teams/" + TEAM + "/materials/" + pdfId + "/preview-content";
+        mvc.perform(get(contentPath).principal(user(STRANGER)))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.code").value("TEAM_NOT_FOUND"));
+        String foreignPdfId = insert(OTHER_TEAM, "foreign.pdf", null);
+        mvc.perform(get("/api/v1/teams/" + TEAM + "/materials/" + foreignPdfId + "/preview-content").principal(user(CAPTAIN)))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.code").value("TEAM_MATERIAL_NOT_FOUND"));
+    }
+
+    @Test
     void serviceReturnsJsonNodeObjectsAndDoesNotLoadBlob() throws Exception {
         JsonNode node = service.preview(MEMBER, TEAM, docxId);
         assertThat(node.isObject()).isTrue();
