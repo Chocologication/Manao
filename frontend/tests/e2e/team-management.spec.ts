@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page, type Request as BrowserRequest } from '@playwright/test';
 import { getResponse } from 'msw';
 import { parseLogClientFrame, type LogServerFrame } from '../../src/contracts/log';
 import { isRunTerminalState } from '../../src/contracts/run';
@@ -25,17 +25,33 @@ const sharedFile = {
 function mockRequests() {
   const consumedTickets = new Set<string>();
   const unexpected: string[] = [];
+  const deferred = new Map<string, Promise<void>>();
   return {
     unexpected,
+    pause(path: string) {
+      let resume!: () => void;
+      const pending = new Promise<void>(resolve => { resume = resolve; });
+      deferred.set(path, pending);
+      return () => {
+        deferred.delete(path);
+        resume();
+      };
+    },
     async install(context: BrowserContext) {
       // Both contexts resolve handlers in the same worker process. Their browser sessions stay isolated.
       await context.route((url) => url.pathname.startsWith('/api/v1/'), async (route) => {
         const request = route.request();
         const url = new URL(request.url());
+        const pending = deferred.get(url.pathname);
+        if (pending) {
+          deferred.delete(url.pathname);
+          await pending;
+        }
+        const body = request.postDataBuffer();
         const response = await getResponse(handlers, new Request(url, {
           method: request.method(),
           headers: await request.allHeaders(),
-          body: request.postDataBuffer(),
+          body: body && new Uint8Array(body),
         }), { baseUrl: url.origin });
         if (!response) {
           unexpected.push(`${request.method()} ${url.pathname}`);
@@ -298,7 +314,68 @@ test('team lifecycle in two Chromium sessions (Mock API and WebSocket)', async (
       const importedAttachmentBody = await importedAttachment.json();
       expect(importedAttachment.status(), JSON.stringify(importedAttachmentBody)).toBe(201);
       expect(importedAttachmentBody).toMatchObject({ name: sharedFile.name });
-      await expect(member.getByRole('button', { name: `移除附件 ${sharedFile.name}`, exact: true })).toBeVisible();
+      const removeShared = member.getByRole('button', { name: `移除附件 ${sharedFile.name}`, exact: true });
+      await expect(removeShared).toBeVisible();
+
+      await test.step('Member completes a Studio task and keeps the learning and team-material actions available', async () => {
+        await member.getByRole('button', { name: '任务', exact: true }).click();
+        await expect(member.getByLabel('变更应用方式', { exact: true })).toHaveValue('REVIEW');
+        const composer = member.getByLabel('消息输入', { exact: true });
+        const send = member.getByRole('button', { name: '发送消息', exact: true });
+        await composer.fill('检查团队项目并补充验证');
+        const submissions: string[] = [];
+        const turnsPath = /\/assistant\/conversations\/[^/]+\/turns$/;
+        const recordSubmission = (request: BrowserRequest) => {
+          const path = new URL(request.url()).pathname;
+          if (request.method() === 'POST' && (turnsPath.test(path) || path.endsWith('/runs'))) submissions.push(path);
+        };
+        member.on('request', recordSubmission);
+        const taskResponse = member.waitForResponse(response => response.request().method() === 'POST'
+          && turnsPath.test(new URL(response.url()).pathname));
+        await send.click();
+        const response = await taskResponse;
+        expect(response.ok()).toBe(true);
+        expect(response.request().postDataJSON()).toMatchObject({
+          mode: 'TASK', applyPolicy: 'REVIEW', attachmentIds: [importedAttachmentBody.id],
+        });
+        const task = await response.json() as { id: string; conversationId: string };
+        const article = member.locator(`[data-turn-id="${task.id}"]`);
+        const outcome = article.getByRole('region', { name: '任务成果' });
+        await expect(outcome).toContainText(taskTitle);
+        await expect(article.getByRole('button', { name: '运行项目', exact: true })).toHaveCount(0);
+        await article.getByRole('button', { name: '接受文件 README.md', exact: true }).click();
+        const applyResponse = apiResponse(member, 'POST', `/api/v1/projects/${id}/assistant/turns/${task.id}/apply`);
+        await article.getByRole('button', { name: '确认修改', exact: true }).click();
+        expect((await applyResponse).status()).toBe(200);
+        await expect(article.getByRole('button', { name: '运行项目', exact: true })).toBeEnabled();
+        await expect(outcome).toContainText(taskTitle);
+        await outcome.getByRole('button', { name: '理解自测', exact: true }).click();
+        await expect(article.getByRole('region', { name: '理解自测' })).toBeVisible();
+        await composer.fill('待发送的补充说明');
+        await expect(send).toBeEnabled();
+        // Sending a task clears its attachments. Add a fresh one to the next draft.
+        await teamMaterialPicker.selectOption(sharedMaterialId);
+        await expect(removeShared).toBeEnabled();
+        const resumeImport = mock.pause(importPath);
+        const importedDoc = apiResponse(member, 'POST', importPath);
+        try {
+          await teamMaterialPicker.selectOption({ label: 'sample.docx' });
+          await expect(teamMaterialPicker).toBeDisabled();
+          await expect(removeShared).toBeDisabled();
+          await expect(send).toBeDisabled();
+          await composer.press('Enter');
+        } finally {
+          resumeImport();
+        }
+        expect((await importedDoc).status()).toBe(201);
+        await expect(member.getByRole('button', { name: '移除附件 sample.docx', exact: true })).toBeVisible();
+        await expect(teamMaterialPicker).toBeEnabled();
+        await expect(removeShared).toBeEnabled();
+        await expect(send).toBeEnabled();
+        await expect(composer).toHaveValue('待发送的补充说明');
+        member.off('request', recordSubmission);
+        expect(submissions).toEqual([`/api/v1/projects/${id}/assistant/conversations/${task.conversationId}/turns`]);
+      });
 
       const personalWorkbench = await memberContext.newPage();
       await signIn(personalWorkbench, 'bob');

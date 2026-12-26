@@ -43,7 +43,7 @@ for (const id of templateIds) {
     const result = await run(id, { mode: 'build', goal: 'test', workspace });
     assert.equal(result.code, 0, result.log);
     assert.match(result.output, /MANAO-SUREFIRE-REPORT-END truncated=0 files=1 state=ok/);
-    assert.equal((result.output.match(/<testcase /g) ?? []).length, 2);
+    assert.equal((result.output.match(/<testcase /g) ?? []).length, id === 'node-javascript-web' ? 8 : 2);
     assert.doesNotMatch(result.output, /<failure[\s>]/);
     assert.ok(existsSync(join(workspace, '.manao-test-results.xml')));
     writeFileSync(join(evidence, id + '.xml'), readFileSync(join(workspace, '.manao-test-results.xml')));

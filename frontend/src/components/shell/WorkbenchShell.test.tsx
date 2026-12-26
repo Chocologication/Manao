@@ -54,7 +54,8 @@ import { PROJECT_BUSY_READ_MAX_RETRIES } from '../../api/projectBusyRetry';
 import { renderApp, resetAppRuntime } from '../../test/renderApp';
 import type { AgentTaskSnapshot } from '../../contracts/agentTask';
 import { agentTaskKeys } from '../../features/ai/agentTaskQueries';
-import { isAgentPanelEnabled, isExperimentalTerminalEnabled, WorkbenchShell } from './WorkbenchShell';
+import { WorkbenchShell } from './WorkbenchShell';
+import { isAgentPanelEnabled, isExperimentalTerminalEnabled } from './workbenchFlags';
 
 const ALICE = { username: 'alice', password: 'demo-pass' };
 it('moves AI history to the right and retains the draft through panel and history visibility changes', async () => {
@@ -152,10 +153,9 @@ async function authenticateAsAlice(): Promise<void> {
   authSession.authenticate(response);
 }
 
-function renderShell(project: ProjectSummary = ALICE_PROJECT) {
+function renderShell(project: ProjectSummary = ALICE_PROJECT, conversation: 'legacy' | 'studio' = 'legacy') {
   // Existing fencing/control regression scenarios exercise the retained legacy conversation UI.
-  // The default Studio layouts and interactions are covered by assistant-studio.spec.ts.
-  sessionStorage.setItem(`manao.studio.legacy.usr-alice.${project.id}`, 'true');
+  sessionStorage.setItem(`manao.studio.legacy.usr-alice.${project.id}`, JSON.stringify(conversation === 'legacy'));
   workspaceSessionStore.getState().activateProject(project.id);
   return render(
     <AppProviders>
@@ -320,6 +320,71 @@ describe('WorkbenchShell experimental surfaces', () => {
   });
 });
 
+describe('WorkbenchShell run navigation', () => {
+  it('routes an applied AI task to RunPanel and starts only on explicit confirmation with clean files', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    await authenticateAsAlice();
+    const projectId = ALICE_SEED_PROJECT_ID;
+    const conversationId = '11111111-1111-4111-8111-111111111111';
+    const base = `/api/v1/projects/${projectId}/assistant/conversations`;
+    const revision = (await listDirectory(projectId, parseProjectDirectoryPath(''))).workspaceRevision;
+    const createdAt = '2026-08-21T00:00:00.000Z';
+    server.use(
+      http.get(base, () => HttpResponse.json([{ id: conversationId, title: '实训任务', updatedAt: createdAt }])),
+      http.get(`${base}/${conversationId}/turns`, () => HttpResponse.json([{
+        id: '22222222-2222-4222-8222-222222222222', conversationId, version: 2, createdAt,
+        mode: 'TASK', applyPolicy: 'REVIEW', state: 'REVIEW', modelId: 'demo',
+        prompt: '补充验证说明', reply: '已补充说明', expectedRevision: '0', attachmentIds: [], references: [], tools: [],
+        files: [{ path: 'README.md', before: '', after: '说明', beforeSha256: null,
+          hunks: [{ id: 'change', start: 0, before: [], after: ['说明'] }] }],
+        application: { state: 'COMPLETED', workspaceRevision: revision, hunkIds: ['change'] },
+      }])),
+    );
+    setRunScenario('disconnect');
+    renderShell(ALICE_PROJECT, 'studio');
+    await loadedEditable();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('tab', { name: 'AI' }));
+    const runAction = await screen.findByRole('button', { name: '运行项目' });
+    await waitFor(() => expect(runAction).toBeEnabled());
+    expect(runStartPostCount(fetchSpy)).toBe(0);
+    await user.click(runAction);
+    expectPanelInteractive(runPanel(), true);
+    const start = screen.getByRole('button', { name: '启动运行' });
+    expect(start).toBeEnabled();
+    act(() => workspaceSessionStore.getState().setDirty(POM, true));
+    expect(start).toBeDisabled();
+    expect(start).toHaveAttribute('title', runPreconditionDescription('DIRTY_FILES'));
+    await user.click(start);
+    expect(runStartPostCount(fetchSpy)).toBe(0);
+    act(() => workspaceSessionStore.getState().setDirty(POM, false));
+    await user.click(start);
+    await waitFor(() => expect(getActiveRun(projectId)).not.toBeNull());
+    expect(start).toBeDisabled();
+    expect(runStartPostCount(fetchSpy)).toBe(1);
+    expect(screen.getByRole('region', { name: '运行日志' })).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'AI' }));
+    expect(screen.getByText('补充验证说明')).toBeInTheDocument();
+    fetchSpy.mockRestore();
+  }, 15_000);
+
+  it('opens the existing run panel from the activity action', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    await authenticateAsAlice();
+    renderShell();
+    await loadedRoot();
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: '运行活动' }));
+    await user.click(await screen.findByRole('button', { name: '打开运行面板' }));
+
+    expectPanelInteractive(runPanel(), true);
+    expect(screen.getByRole('button', { name: '启动运行' })).toBeInTheDocument();
+    expect(runStartPostCount(fetchSpy)).toBe(0);
+    fetchSpy.mockRestore();
+  });
+});
+
 describe('WorkbenchShell layout', () => {
   it('opens the command panel with Ctrl+K and runs the highlighted item with Enter', async () => {
     const user = userEvent.setup();
@@ -438,6 +503,40 @@ describe('WorkbenchShell skip link', () => {
 });
 
 describe('WorkbenchShell tree and editor', () => {
+  it('opens a Node Web dependency in the editor and closes the compact insights drawer', async () => {
+    const media = vi.spyOn(window, 'matchMedia').mockImplementation(query => ({ matches: query === '(max-width: 1023px)', media: query, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false }));
+    const user = userEvent.setup();
+    try {
+      await authenticateAsAlice();
+      const created = await createProject({
+        name: 'Web Structure',
+        templateId: 'node-javascript-web',
+        mysql: false,
+        redis: false,
+        publicPorts: [],
+      });
+      await getProject(created.id);
+      const ready = await getProject(created.id);
+      expect(ready.state).toBe('READY');
+      renderShell(ready, 'studio');
+      await screen.findByRole('treeitem', { name: 'package.json' });
+      await user.click(screen.getByRole('tab', { name: '运行记录' }));
+      await user.click(screen.getByRole('button', { name: '显示或隐藏运行概况' }));
+      await user.click(screen.getByRole('button', { name: '项目结构' }));
+      const main = (await screen.findByRole('button', { name: 'src/main.js' })).closest('li')!;
+      await user.click(within(main).getByRole('button', { name: '相对依赖 → src/app.js' }));
+
+      expect(screen.queryByRole('dialog', { name: '项目结构' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '显示或隐藏运行概况' })).toHaveAttribute('aria-expanded', 'false');
+      expectPanelInteractive(filePanel(), true);
+      expect(await screen.findByRole('tab', { name: /app\.js/ })).toBeInTheDocument();
+      expect(workspaceSessionStore.getState().selectedPath).toBe('src/app.js');
+      expect(workspaceSessionStore.getState().activePath).toBe('src/app.js');
+    } finally {
+      media.mockRestore();
+    }
+  }, 15_000);
+
   it('toggles a directory without opening it and opens a file into the editor', async () => {
     const user = userEvent.setup();
     await authenticateAsAlice();
@@ -737,8 +836,9 @@ describe('WorkbenchShell unsaved leave and logout', () => {
     });
     await dirtyPomFromWorkbench(user);
 
-    await view.router.navigate(-1);
-    await user.click(await screen.findByRole('button', { name: DISCARD_AND_LEAVE_LABEL }));
+    await act(async () => { await view.router.navigate(-1); });
+    const dialog = await screen.findByRole('dialog', { name: '有未保存的修改' });
+    await user.click(within(dialog).getByRole('button', { name: DISCARD_AND_LEAVE_LABEL }));
 
     await waitFor(() => {
       expect(screen.getByTestId('location-echo')).toHaveAttribute('data-pathname', '/projects');

@@ -30,6 +30,7 @@ const ACCESS_TOKEN_TTL_MS = 15 * 60 * 1000;
 const PROJECT_LIMIT = DEFAULT_PROJECT_LIMIT;
 
 export const ALICE_SEED_PROJECT_ID = 'prj-alice-notebook';
+export const ALICE_WEB_DEMO_PROJECT_ID = 'prj-alice-web';
 export const BOB_SEED_PROJECT_ID = 'prj-bob-lab';
 export const MOCK_FAILURE_REASON = 'Mock workspace provisioning failed';
 
@@ -81,6 +82,7 @@ let largeFileBodiesEnabled = false;
 let writeScenario: WriteScenario = 'normal';
 let resetTerminalMockState = (): void => undefined;
 let resetTeamMockState = (): void => undefined;
+let webDemoEnabled = import.meta.env?.VITE_MANAO_WEB_DEMO === 'true';
 
 // Account lifecycle mock state (design section 9). No secrets or answers are
 // stored: the mock captcha accepts any non-empty answer and email challenges
@@ -160,7 +162,7 @@ function toSummary(project: MockProject): ProjectSummary {
 }
 
 function seedProjects(): MockProject[] {
-  return [
+  const seeded: MockProject[] = [
     {
       id: ALICE_SEED_PROJECT_ID,
       ownerId: 'usr-alice',
@@ -186,6 +188,37 @@ function seedProjects(): MockProject[] {
       endpointState: 'NONE',
     },
   ];
+  if (webDemoEnabled) {
+    seeded.push({
+      id: ALICE_WEB_DEMO_PROJECT_ID,
+      ownerId: 'usr-alice',
+      name: 'Alice Web 实训示例',
+      state: 'READY',
+      createdAt: '2026-12-25T00:00:00.000Z',
+      failureReason: null,
+      observeCount: 0,
+      runtime: {
+        templateId: 'node-javascript-web',
+        mysql: false,
+        redis: false,
+        publicPorts: [],
+      },
+      creationKey: null,
+      endpointState: 'NONE',
+    });
+  }
+  return seeded;
+}
+
+export function setMockWebDemoEnabled(enabled: boolean): void {
+  if (webDemoEnabled === enabled) return;
+  webDemoEnabled = enabled;
+  resetSessionState();
+  resetRunState();
+  resetLogTickets();
+  resetTerminalMockState();
+  resetTeamMockState();
+  bootRunState();
 }
 
 function fileRequestKey(method: string, projectId: string, path: string): string {
@@ -245,6 +278,9 @@ function resetSessionState(): void {
   nextEmailChallengeSeq = 0;
   nextUserIdSeq = 0;
   resetWorkspaces();
+  for (const project of projects) {
+    if (project.runtime) ensureWorkspace(project.id, project.runtime.templateId);
+  }
   clearLargeFileBodyCache();
 }
 

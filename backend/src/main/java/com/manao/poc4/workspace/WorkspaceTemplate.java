@@ -127,6 +127,11 @@ public final class WorkspaceTemplate {
             manifest.put(path, root + path);
         }
         if (typescript) manifest.put("tsconfig.json", root + "tsconfig.json");
+        if ("node-javascript-web".equals(template.id())) {
+            manifest.put("src/index.html", root + "src/index.html");
+            manifest.put("src/element-picker.js", root + "src/element-picker.js");
+            manifest.put("src/element-picker.test.js", root + "src/element-picker.test.js");
+        }
         for (String file : List.of("app", "app.test", "main")) {
             String path = "src/" + file + extension;
             manifest.put(path, root + path);

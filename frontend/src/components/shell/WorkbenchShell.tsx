@@ -7,6 +7,7 @@ import { TeamTaskDrawer } from './TeamTaskDrawer';
 import { RunInsights } from '@/components/runs/RunInsights';
 import { RUNTIME_TEMPLATE_META } from '@/contracts/project';
 import { WorkbenchCommands } from './WorkbenchCommands';
+import { isAgentPanelEnabled, isExperimentalTerminalEnabled } from './workbenchFlags';
 import {
   lazy,
   Suspense,
@@ -31,6 +32,7 @@ import { type RunErrorLocation } from '@/components/runs/runErrorLocator';
 import { resolveErrorFile } from '@/features/files/resolveErrorFile';
 import { Button } from '@/components/ui/button';
 import type { AgentTaskSnapshot } from '@/contracts/agentTask';
+import type { ProjectRelativePath } from '@/contracts/file';
 import { parseRunId, templateRunDisplay, type RunId } from '@/contracts/run';
 import type { ProjectSummary } from '@/contracts/project';
 import { isPythonRuntimeTemplate } from '@/contracts/project';
@@ -93,15 +95,6 @@ type WorkbenchPanel = 'file' | 'run' | 'dependencies' | 'terminal' | 'agent';
  */
 type PendingDependencyDiscovery = 'notAttempted' | 'inFlight' | 'settled' | 'failed';
 
-export function isExperimentalTerminalEnabled(value: string | undefined): boolean {
-  return value === 'true';
-}
-
-/** The agent stage ships switched off; the panel only exists when explicitly enabled. */
-export function isAgentPanelEnabled(value: string | undefined): boolean {
-  return value === 'true';
-}
-
 const experimentalTerminalEnabled = isExperimentalTerminalEnabled(
   import.meta.env.VITE_ENABLE_EXPERIMENTAL_TERMINAL,
 );
@@ -161,6 +154,10 @@ export function WorkbenchShell({ project }: { project: ProjectSummary }) {
     setFilesVisible(false);
     setInsightsVisible(false);
   }, []);
+  const openRunPanel = useCallback(() => {
+    setActivePanel('run');
+    if (compactViewport) closeDrawers();
+  }, [closeDrawers, compactViewport]);
   const toggleFiles = useCallback(() => {
     if (compactViewport && !filesVisible) setInsightsVisible(false);
     setFilesVisible(!filesVisible);
@@ -553,6 +550,16 @@ export function WorkbenchShell({ project }: { project: ProjectSummary }) {
     document.getElementById(EDITOR_REGION_ID)?.focus();
   }, []);
 
+  const handleOpenProjectFile = useCallback((path: ProjectRelativePath) => {
+    const session = useWorkspaceSession.getState();
+    if (session.projectId !== project.id) return false;
+    session.openFile(path);
+    session.selectPath(path);
+    setActivePanel('file');
+    if (compactViewport) closeDrawers();
+    return true;
+  }, [closeDrawers, compactViewport, project.id]);
+
   const [locationFeedback, setLocationFeedback] = useState('');
   const locationAbortRef = useRef<AbortController | null>(null);
   useEffect(() => () => {
@@ -578,14 +585,9 @@ export function WorkbenchShell({ project }: { project: ProjectSummary }) {
         setLocationFeedback(messages[reason]);
         return;
       }
-      const session = useWorkspaceSession.getState();
-      if (session.projectId !== project.id) return;
       const relative = parseProjectRelativePath(path);
-      session.openFile(relative);
-      session.selectPath(relative);
+      if (!handleOpenProjectFile(relative)) return;
       useEditorNavigation.getState().request({ projectId: project.id, path: relative, line: location.line, column: location.column ?? 1 });
-      setActivePanel('file');
-      if (compactViewport) closeDrawers();
       setLocationFeedback(`已打开 ${path}:${location.line}（当前工作区；历史运行文件可能已变化）`);
     } catch {
       if (locationAbortRef.current === controller) setLocationFeedback(controller.signal.aborted ? '查找已超时，请从文件树打开源文件。' : '读取项目文件失败，请重试定位。');
@@ -593,7 +595,7 @@ export function WorkbenchShell({ project }: { project: ProjectSummary }) {
       window.clearTimeout(deadline);
       if (locationAbortRef.current === controller) locationAbortRef.current = null;
     }
-  }, [closeDrawers, compactViewport, project.id, queryClient, reloadingWorkspace]);
+  }, [handleOpenProjectFile, project.id, queryClient, reloadingWorkspace]);
 
   const handleLogoutClick = useCallback(() => {
     const decision = requestLogout(useWorkspaceSession.getState().dirtyPaths.size);
@@ -640,7 +642,7 @@ export function WorkbenchShell({ project }: { project: ProjectSummary }) {
         <Button ref={fileToggleRef} variant="ghost" size="icon" aria-label="切换文件面板" title="文件面板" aria-expanded={filesVisible} onClick={toggleFiles}><PanelLeft /></Button>
         <Button ref={insightsToggleRef} variant="ghost" size="icon" aria-label={aiMode ? '切换对话历史' : '显示或隐藏运行概况'} title={aiMode ? '对话历史' : '运行概况'} aria-expanded={insightsVisible} onClick={toggleInsights}><PanelRight /></Button>
         <WorkbenchCommands python={pythonWorkbench} insightsLabel={aiMode ? '对话历史' : undefined} onSelectPanel={setActivePanel} onToggleFiles={toggleFiles} onToggleInsights={toggleInsights} />
-        <ActivityCenter key={`${userId}:${project.id}`} projectId={project.id} userId={userId} onOpenRuns={() => setActivePanel('run')} />
+        <ActivityCenter key={`${userId}:${project.id}`} projectId={project.id} userId={userId} onOpenRuns={openRunPanel} />
         {project.teamContext && (
           <Button variant="ghost" aria-haspopup="dialog" aria-expanded={teamTaskOpen}
             aria-label="任务要求与团队资料" title="任务要求与团队资料" onClick={() => setTeamTaskOpen(true)}>
@@ -994,6 +996,9 @@ export function WorkbenchShell({ project }: { project: ProjectSummary }) {
                   historyTarget={historyTarget}
                   uiActive={aiMode}
                   projectId={project.id}
+                  runtimeTemplate={project.runtime?.templateId ?? 'java-console'}
+                  previewRun={activeQuery.isSuccess && activeQuery.data.run?.state === 'RUNNING' && project.endpoints?.[0]?.url
+                    ? { id: activeQuery.data.run.id, url: project.endpoints[0].url } : undefined}
                   teamContext={project.teamContext}
                   userId={userId}
                   task={agentTask}
@@ -1023,6 +1028,7 @@ export function WorkbenchShell({ project }: { project: ProjectSummary }) {
                     setAgentSubmissionPending(pending || readAgentTaskId(userId, project.id) !== null);
                     if (!pending) void queryClient.invalidateQueries({ queryKey: agentTaskKeys.current(project.id) });
                   }}
+                  onOpenRunPanel={openRunPanel}
                   onViewRun={(runId) => {
                     let selectedRunId: RunId;
                     try {
@@ -1067,8 +1073,9 @@ export function WorkbenchShell({ project }: { project: ProjectSummary }) {
             activePending={activeQuery.isPending}
             activeError={activeQuery.isError}
             writesLocked={writesLocked}
-            onOpenRuns={() => { setActivePanel('run'); if (compactViewport) closeDrawers(); }}
+            onOpenRuns={openRunPanel}
             onClose={() => setInsightsVisible(false)}
+            onOpenProjectFile={handleOpenProjectFile}
           />
         )}
       </div>

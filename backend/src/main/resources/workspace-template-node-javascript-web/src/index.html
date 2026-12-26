@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Manao Web 实训示例</title>
+  <style>
+    :root { color-scheme: light; font: 16px/1.55 system-ui, sans-serif; color: #19314d; background: #f3f7fc; }
+    body { max-width: 760px; margin: 0 auto; padding: 3rem 1.25rem; }
+    main { padding: clamp(1.25rem, 4vw, 2.5rem); border: 1px solid #d7e2ef; border-radius: 1.25rem; background: white; box-shadow: 0 16px 45px #24446f12; }
+    .label { color: #315fae; font-weight: 700; letter-spacing: .06em; }
+    h1 { margin: .65rem 0; font-size: clamp(2rem, 5vw, 3rem); }
+    p { max-width: 55ch; color: #53657a; }
+    #start { display: block; width: 100%; min-height: 3rem; margin-top: 1.5rem; border: 0; border-radius: .7rem; color: white; background: #315fae; font: inherit; font-weight: 700; cursor: pointer; }
+    #start:hover { background: #254c91; }
+    #message { min-height: 1.5em; color: #19754d; font-weight: 650; }
+    .endpoint { display: inline-block; margin-top: 1rem; color: #315fae; }
+  </style>
+</head>
+<body>
+  <main>
+    <span class="label">MANAO · WEB 实训示例</span>
+    <h1>把想法做成能运行的网页</h1>
+    <p>先选中按钮，再告诉 Manao 你想怎么改。AI 会结合页面位置找到目标，并等待你审阅修改。</p>
+      <button id="start" type="button" style="background:#315fae">开始学习</button>
+    <p id="message" role="status" aria-live="polite"></p>
+    <a class="endpoint" href="/api/demo">查看服务接口</a>
+  </main>
+</body>
+</html>

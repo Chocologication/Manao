@@ -64,4 +64,17 @@ describe('Run evidence surfaces', () => {
     expect(screen.queryByLabelText('AI 诊断预览')).not.toBeInTheDocument();
     expect(screen.getByText(/以下是项目和最近一次运行的状态摘要/)).toBeInTheDocument();
   });
+
+  it('opens the project structure only after activation and explains an empty source scope', async () => {
+    const user = userEvent.setup();
+    render(<AppProviders><MemoryRouter><RunInsights project={project} activeRun={null} activePending={false} activeError={false} writesLocked={false} compactViewport={false} onOpenRuns={vi.fn()} onClose={vi.fn()} /></MemoryRouter></AppProviders>);
+
+    expect(screen.getByRole('button', { name: '项目结构' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: '项目结构' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '项目结构' }));
+
+    expect(await screen.findByRole('dialog', { name: '项目结构' })).toBeInTheDocument();
+    expect(await screen.findByText('在分析范围内没有可读的 JS/TS 文件。')).toBeInTheDocument();
+    expect(screen.getByText(/最多读取 32 个目录/)).toBeInTheDocument();
+  });
 });

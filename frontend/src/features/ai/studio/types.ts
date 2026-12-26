@@ -40,6 +40,8 @@ export function errorText(error: unknown): string {
     WORKSPACE_REVISION_CONFLICT: '项目文件已变化，请重新生成变更方案。', AI_TASK_ACTIVE: '请先等待当前任务完成。',
     AI_CREDENTIALS_UNAVAILABLE: '模型凭据加密尚未配置，请设置后端 MANAO_AI_CREDENTIAL_KEY。', AI_VISION_UNSUPPORTED: '当前模型未启用图片支持，请切换模型。',
     AI_APPLY_MISMATCH: '上次变更尚未完成，请先检查应用结果。', AI_APPLY_INTERRUPTED: '变更任务已结束，请先检查已应用的文件。',
+    AI_TASK_NOT_REVIEWABLE: '当前任务无法审阅，请检查任务状态。',
+    PREVIEW_TARGET_UNSUPPORTED: '无法修改这个元素，请检查网页后重新点选。',
     AI_APPLY_CONFLICT: '应用变更时发现文件冲突，请检查上次应用结果和当前文件。', AI_BUSY: '服务繁忙，请稍后重试。',
     AI_MODEL_REJECTED: '模型服务拒绝请求，请检查 API 地址、密钥和模型。', AI_MODEL_DISCONNECTED: '模型连接中断，已保留收到的内容。',
     AI_MODEL_INCOMPLETE: '模型输出未完成，已保留收到的内容。', AI_MODEL_UNAVAILABLE: '模型服务暂不可用，请检查配置或稍后重试。',

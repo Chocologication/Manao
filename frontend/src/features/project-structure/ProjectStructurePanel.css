@@ -1,0 +1,224 @@
+.project-structure {
+  display: inline-flex;
+  margin: 0.75rem 0 0 0.2rem;
+  vertical-align: middle;
+}
+
+.project-structure-trigger {
+  font-size: 0.875rem;
+}
+
+.project-structure-trigger,
+.project-structure-close,
+.project-structure-error button {
+  min-height: 2rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--background);
+  color: var(--foreground);
+  padding: 0.35rem 0.65rem;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.project-structure-trigger:hover,
+.project-structure-close:hover,
+.project-structure-error button:hover {
+  background: var(--accent);
+}
+
+.project-structure button:focus-visible,
+.project-structure-dialog button:focus-visible,
+.project-structure-limits summary:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.project-structure-dialog::backdrop {
+  background: rgb(0 0 0 / 50%);
+}
+
+.project-structure-dialog {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  width: min(54rem, calc(100% - 2rem));
+  margin: auto;
+  max-height: min(85dvh, 52rem);
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 24%);
+}
+
+.project-structure-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 1px solid var(--border);
+  padding: 1rem 1.25rem;
+}
+
+.project-structure-header h2 {
+  margin: 0.2rem 0 0;
+  font-size: 1.2rem;
+}
+
+.project-structure-eyebrow {
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+}
+
+.project-structure-body {
+  min-height: 0;
+  overflow: auto;
+  padding: 0.5rem 1.25rem 1.25rem;
+}
+
+.project-structure-summary,
+.project-structure-note {
+  color: var(--muted-foreground);
+  line-height: 1.55;
+}
+
+.project-structure-empty {
+  display: grid;
+  gap: 0.35rem;
+  border: 1px dashed var(--border);
+  border-radius: 0.65rem;
+  padding: 0.85rem;
+  color: var(--muted-foreground);
+  line-height: 1.55;
+}
+
+.project-structure-empty strong {
+  color: var(--foreground);
+}
+
+.project-structure-error {
+  color: var(--destructive);
+}
+
+.project-structure-files,
+.project-structure-dependencies {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.project-structure-files {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 0.75rem;
+  margin-top: 0.65rem;
+}
+
+.project-structure-file {
+  min-width: 0;
+  padding: 0.75rem;
+  border-radius: 0.625rem;
+  border: 1px solid var(--border);
+  background: var(--lab-surface);
+}
+
+.project-structure-file-link,
+.project-structure-dependency-link {
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  padding: 0.15rem 0;
+  text-align: left;
+  cursor: pointer;
+  text-underline-offset: 0.16em;
+  overflow-wrap: anywhere;
+  font: inherit;
+}
+
+.project-structure-file-link {
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.project-structure-file-link:hover,
+.project-structure-dependency-link:hover {
+  text-decoration: underline;
+}
+
+.project-structure-dependencies {
+  display: grid;
+  margin: 0.3rem 0 0 0.4rem;
+  color: var(--muted-foreground);
+  font-size: 0.82rem;
+}
+
+.project-structure-dependencies li {
+  position: relative;
+  padding: 0.2rem 0 0.2rem 1rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.project-structure-dependencies li::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 0.65rem;
+  border-left: 1px solid var(--border);
+  background: linear-gradient(var(--border), var(--border)) left center / 100% 1px no-repeat;
+}
+
+.project-structure-dependencies li:last-child::before {
+  bottom: 50%;
+  border-bottom: 1px solid var(--border);
+  background: none;
+}
+
+.project-structure-cycle {
+  display: inline-block;
+  margin-left: 0.6rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--destructive) 12%, transparent);
+  color: var(--destructive);
+  padding: 0.08rem 0.45rem;
+  font-size: 0.75rem;
+}
+
+.project-structure-edge-alias,
+.project-structure-edge-package,
+.project-structure-edge-unresolved-relative {
+  overflow-wrap: anywhere;
+}
+
+.project-structure-limits {
+  border-top: 1px solid var(--border);
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  color: var(--muted-foreground);
+  font-size: 0.88rem;
+}
+
+.project-structure-limits summary {
+  color: var(--foreground);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+@media (max-width: 42rem) {
+  .project-structure-dialog {
+    width: calc(100% - 1rem);
+    max-height: 92dvh;
+    border-radius: 0.75rem;
+  }
+
+  .project-structure-header,
+  .project-structure-body {
+    padding-right: 0.85rem;
+    padding-left: 0.85rem;
+  }
+}
